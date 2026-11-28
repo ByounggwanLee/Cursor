@@ -31,6 +31,7 @@
 | 17:40 | docs문서를 분류해서 번호를 부여하고, Contents.md에 목차를 2 Depth로 만들고 링크를 생성해줘 | `docs/Contents.md`, docs `01-01`~`06-01` 파일명, `README.md` | 상호 링크·제목 번호 반영 |
 | 17:43 | 너랑 Python를 개발하기 위한 프로그램 및 plug-in 설치가이드 문서를 windows와 mac을 구분해서 만들어 | `docs/07-01-PYTHON_SETUP_WINDOWS.md`, `docs/07-02-PYTHON_SETUP_MAC.md` | Contents·설치·에이전트 가이드 링크 |
 | 17:47 | 개발표준으로 markdown을 사용하기 위해 markdown 설명서를 예시을 포함해서 자세히 만들어줘 | `docs/01-03-MARKDOWN_GUIDE.md` | Contents·에이전트 가이드 링크 |
+| 17:50 | 변경사항을 commit하고 repository에 push 해줘 | `c8e072e` → `origin/main` | 문서·Prompt 규칙 반영분 푸시 |
 
 ---
 
