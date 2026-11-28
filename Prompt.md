@@ -32,6 +32,9 @@
 | 17:43 | 너랑 Python를 개발하기 위한 프로그램 및 plug-in 설치가이드 문서를 windows와 mac을 구분해서 만들어 | `docs/07-01-PYTHON_SETUP_WINDOWS.md`, `docs/07-02-PYTHON_SETUP_MAC.md` | Contents·설치·에이전트 가이드 링크 |
 | 17:47 | 개발표준으로 markdown을 사용하기 위해 markdown 설명서를 예시을 포함해서 자세히 만들어줘 | `docs/01-03-MARKDOWN_GUIDE.md` | Contents·에이전트 가이드 링크 |
 | 17:50 | 변경사항을 commit하고 repository에 push 해줘 | `c8e072e` → `origin/main` | 문서·Prompt 규칙 반영분 푸시 |
+| 17:55 | 개발자가 알아야하는 용어를 알파벳·가나다 순으로 정렬해 Dictionary.md로 생성해줘 | `docs/Dictionary.md` | Contents·에이전트 가이드 링크 |
+| 17:59 | dictionary는 md 파일 생성이나 수정시 생성하도록 rule에 등록해줘 | `.cursor/rules/00-common.mdc`, `docs/Dictionary.md` | AI 작업 순서에 Dictionary 갱신 의무(§4.2) |
+| 18:00 | 변경내용을 git에 push 해줘 | `origin/main` | Dictionary·§4.2 규칙 반영분 푸시 |
 
 ---
 
@@ -42,6 +45,7 @@ Prompt.md
 README.md
 docs/
   Contents.md
+  Dictionary.md
   01-01-CURSOR_DEVELOPMENT_STANDARD.md
   01-02-CURSOR_AGENT_GUIDE.md
   01-03-MARKDOWN_GUIDE.md

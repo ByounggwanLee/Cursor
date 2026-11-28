@@ -78,6 +78,7 @@ repository/
 │   ├── 01-01-CURSOR_DEVELOPMENT_STANDARD.md
 │   ├── 01-02-CURSOR_AGENT_GUIDE.md
 │   ├── 01-03-MARKDOWN_GUIDE.md
+│   ├── Dictionary.md
 │   ├── 02-01-INSTALL_WINDOWS.md
 │   ├── 02-02-INSTALL_MAC.md
 │   ├── 03-01 ~ 03-03 React

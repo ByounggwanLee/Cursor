@@ -19,6 +19,7 @@
 1. [01-01. Cursor 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md)
 2. [01-02. Cursor AI 에이전트 사용 가이드](01-02-CURSOR_AGENT_GUIDE.md)
 3. [01-03. Markdown 개발 표준 설명서](01-03-MARKDOWN_GUIDE.md)
+4. [Dictionary. 개발 용어집](Dictionary.md)
 
 ## 02. Cursor 설치
 
@@ -54,7 +55,7 @@
 
 ## 권장 읽는 순서
 
-1. [01-01. 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md) → [01-02. 에이전트 가이드](01-02-CURSOR_AGENT_GUIDE.md) → [01-03. Markdown](01-03-MARKDOWN_GUIDE.md)
+1. [01-01. 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md) → [01-02. 에이전트 가이드](01-02-CURSOR_AGENT_GUIDE.md) → [01-03. Markdown](01-03-MARKDOWN_GUIDE.md) → [Dictionary](Dictionary.md)
 2. OS에 맞는 [02-01](02-01-INSTALL_WINDOWS.md) 또는 [02-02](02-02-INSTALL_MAC.md)
 3. 스택에 맞는 03 / 04 / 07 설치 문서 → (있으면) 실행·디버깅 문서
 4. 배포 시 [05-01](05-01-DEPLOY_SPRINGBOOT_REACT.md), Git 도구는 [06-01](06-01-GIT_SETUP.md)

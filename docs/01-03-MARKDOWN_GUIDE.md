@@ -5,7 +5,7 @@
 이 문서는 이 저장소에서 **개발 표준·가이드·이력·PR 설명**을 Markdown으로 작성할 때의 문법과 규칙을 정리한다.
 예시는 “이렇게 쓰면” → “이렇게 보인다/이렇게 쓰라는 뜻” 순으로 적었다.
 
-관련 문서: [01-01. 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md), [01-02. 에이전트 가이드](01-02-CURSOR_AGENT_GUIDE.md), [Contents.md](Contents.md)
+관련 문서: [01-01. 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md), [01-02. 에이전트 가이드](01-02-CURSOR_AGENT_GUIDE.md), [Dictionary.md](Dictionary.md), [Contents.md](Contents.md)
 
 ---
 

@@ -7,6 +7,7 @@
 
 조직 표준의 배경과 운영 원칙은 [01-01-CURSOR_DEVELOPMENT_STANDARD.md](01-01-CURSOR_DEVELOPMENT_STANDARD.md)를 본다. 이 문서는 그 표준을 실제로 쓰는 방법을 다룬다.
 문서·가이드 작성 문법은 [01-03-MARKDOWN_GUIDE.md](01-03-MARKDOWN_GUIDE.md)를 본다.
+문서에 나오는 용어는 [Dictionary.md](Dictionary.md)를 본다.
 
 ## 1. 한 줄 요약
 
@@ -227,6 +228,7 @@ Rule은 지침이라 완벽하게 지켜지지 않을 수 있다. 어떤 Rule의
 | 조직 표준 | `docs/01-01-CURSOR_DEVELOPMENT_STANDARD.md` |
 | 이 가이드 | `docs/01-02-CURSOR_AGENT_GUIDE.md` |
 | Markdown 표준 | `docs/01-03-MARKDOWN_GUIDE.md` |
+| 용어집 | `docs/Dictionary.md` |
 | Rule | `.cursor/rules/` |
 | Skill | `.agents/skills/` |
 | Hook 설정 | `.cursor/hooks.json` |
