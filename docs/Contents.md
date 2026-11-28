@@ -25,6 +25,7 @@
 
 1. [02-01. Cursor 설치 가이드 (Windows)](02-01-INSTALL_WINDOWS.md)
 2. [02-02. Cursor 설치 가이드 (macOS)](02-02-INSTALL_MAC.md)
+3. [02-03. Cursor 유용한 플러그인 설치 매뉴얼](02-03-CURSOR_PLUGINS.md)
 
 ## 03. React
 
@@ -56,6 +57,6 @@
 ## 권장 읽는 순서
 
 1. [01-01. 개발 표준](01-01-CURSOR_DEVELOPMENT_STANDARD.md) → [01-02. 에이전트 가이드](01-02-CURSOR_AGENT_GUIDE.md) → [01-03. Markdown](01-03-MARKDOWN_GUIDE.md) → [Dictionary](Dictionary.md)
-2. OS에 맞는 [02-01](02-01-INSTALL_WINDOWS.md) 또는 [02-02](02-02-INSTALL_MAC.md)
+2. OS에 맞는 [02-01](02-01-INSTALL_WINDOWS.md) 또는 [02-02](02-02-INSTALL_MAC.md) → [02-03. 플러그인](02-03-CURSOR_PLUGINS.md)
 3. 스택에 맞는 03 / 04 / 07 설치 문서 → (있으면) 실행·디버깅 문서
 4. 배포 시 [05-01](05-01-DEPLOY_SPRINGBOOT_REACT.md), Git 도구는 [06-01](06-01-GIT_SETUP.md)

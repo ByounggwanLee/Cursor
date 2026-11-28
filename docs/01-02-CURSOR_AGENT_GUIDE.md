@@ -181,6 +181,7 @@ PR 본문의 **AI 사용** 항목에 에이전트가 작성·수정한 범위를
 
 - Cursor 설치 (Windows): [02-01-INSTALL_WINDOWS.md](02-01-INSTALL_WINDOWS.md)
 - Cursor 설치 (macOS): [02-02-INSTALL_MAC.md](02-02-INSTALL_MAC.md)
+- Cursor 유용한 플러그인: [02-03-CURSOR_PLUGINS.md](02-03-CURSOR_PLUGINS.md)
 - React 개발 도구·플러그인 (Windows): [03-01-REACT_SETUP_WINDOWS.md](03-01-REACT_SETUP_WINDOWS.md)
 - React 개발 도구·플러그인 (macOS): [03-02-REACT_SETUP_MAC.md](03-02-REACT_SETUP_MAC.md)
 - React 실행·디버깅 (Cursor): [03-03-REACT_RUN_DEBUG.md](03-03-REACT_RUN_DEBUG.md)

@@ -6,6 +6,7 @@
 처음부터 끝까지 따라 하면 약 20~30분 걸린다. macOS는 [02-02-INSTALL_MAC.md](02-02-INSTALL_MAC.md)를 본다.
 
 설치가 끝나면 사용법은 [01-02-CURSOR_AGENT_GUIDE.md](01-02-CURSOR_AGENT_GUIDE.md)를 본다.
+범용 Cursor 플러그인은 [02-03-CURSOR_PLUGINS.md](02-03-CURSOR_PLUGINS.md)를 본다.
 React 개발용 Node·브라우저 확장·Cursor 플러그인은 [03-01-REACT_SETUP_WINDOWS.md](03-01-REACT_SETUP_WINDOWS.md)를 본다.
 Spring Boot 개발용 JDK·Gradle·Cursor 플러그인은 [04-01-SPRINGBOOT_SETUP_WINDOWS.md](04-01-SPRINGBOOT_SETUP_WINDOWS.md)를 본다.
 Git·GitHub CLI·Cursor Git 플러그인은 [06-01-GIT_SETUP.md](06-01-GIT_SETUP.md)를 본다.

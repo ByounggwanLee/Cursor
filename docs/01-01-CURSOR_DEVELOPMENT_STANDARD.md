@@ -81,6 +81,7 @@ repository/
 │   ├── Dictionary.md
 │   ├── 02-01-INSTALL_WINDOWS.md
 │   ├── 02-02-INSTALL_MAC.md
+│   ├── 02-03-CURSOR_PLUGINS.md
 │   ├── 03-01 ~ 03-03 React
 │   ├── 04-01 ~ 04-03 Spring Boot
 │   ├── 05-01-DEPLOY_SPRINGBOOT_REACT.md

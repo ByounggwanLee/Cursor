@@ -27,6 +27,7 @@
 | --- | --- |
 | **Bean** | Spring이 생성·관리하는 객체. DI 컨테이너에 등록된다. |
 | **Black** | Python 코드 포맷터. 팀이 쓰면 Cursor에서 Format on Save에 연결한다. |
+| **Bookmarks** | 파일 안 특정 줄을 표시해 두고 빠르게 이동하는 확장. |
 | **bootJar** | Spring Boot Gradle 태스크. `java -jar`로 실행 가능한 Fat JAR를 만든다. `-plain.jar`와 구분한다. |
 | **bootRun** | Spring Boot 앱을 Gradle로 바로 실행하는 태스크. |
 | **Branch (브랜치)** | Git에서 독립적으로 커밋을 쌓는 갈래. 예: `main`, `develop`, `feature/...`. |
@@ -65,9 +66,12 @@
 
 | 용어 | 설명 |
 | --- | --- |
+| **EditorConfig** | `.editorconfig`로 들여쓰기·문자셋·개행을 에디터 간에 맞추는 설정/확장. |
 | **Entity** | DB 테이블과 매핑되는 도메인/영속 객체(JPA 등). |
+| **Error Lens** | 진단(오류·경고)을 코드 줄 옆에 인라인으로 보여주는 Cursor 확장. |
 | **ESLint** | JavaScript/TypeScript 코드 품질·스타일 검사 도구. |
 | **Extension / Plugin (확장·플러그인)** | Cursor(또는 브라우저)에 기능을 더하는 부가 모듈. |
+| **extensions.json** | `.vscode/extensions.json`. 워크스페이스 추천 확장 목록. |
 
 ### F
 
@@ -219,6 +223,8 @@
 | 용어 | 설명 |
 | --- | --- |
 | **Tag (배포 태그)** | 배포 버전을 가리키는 Git 태그. 예: `v1.4.0`. |
+| **TODO / FIXME** | 코드에 남기는 후속 작업 표시. Todo Tree 등으로 모을 수 있다. |
+| **Todo Tree** | `TODO`/`FIXME` 주석을 트리로 모아 보는 확장. |
 | **toolchain (Gradle)** | 빌드가 사용할 JDK 버전을 Gradle이 맞추는 설정. |
 | **Transaction (트랜잭션)** | DB 작업을 모두 성공 또는 모두 실패로 묶는 단위. Service에 둔다. |
 | **Trust (작업 공간 신뢰)** | Cursor가 프로젝트 Hook 등을 실행하도록 폴더를 신뢰하는 것. |
@@ -271,6 +277,7 @@
 | **고아 커밋** | (일반 Git) 브랜치에서 벗어난 커밋. 이 문서 세트에서는 거의 쓰지 않음. |
 | **공백·줄바꿈 (Markdown)** | 단락은 빈 줄로 구분. 표준 문서는 강제 줄바꿈 트릭보다 짧은 단락을 권장. |
 | **관례 (컨벤션)** | 이름·디렉터리·커밋 메시지 등 팀이 합의한 습관. |
+| **추천 확장** | `extensions.json`에 적어 Clone 후 설치를 안내하는 팀 공통 확장. |
 | **구성 (Configuration)** | Spring·Vite·환경 변수 등 동작 방식을 정하는 설정. |
 | **권한** | 인증된 사용자가 무엇을 할 수 있는지. API·Hook·OS 설치 권한 모두 해당. |
 | **규칙 (Rule)** | → Rule. |
