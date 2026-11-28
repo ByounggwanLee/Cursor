@@ -1,0 +1,65 @@
+# Prompt 이력
+
+다니엘이 Cursor 에이전트에게 요청한 Prompt와 결과물을 날짜별로 기록한다.
+이후 요청은 해당 날짜 표에 행을 이어서 추가한다.
+
+---
+
+## 2026-11-28 (토요일)
+
+| 요청시간 | 요청내용 | 결과물 | 비고 |
+| --- | --- | --- | --- |
+| 16:27 | `01-01-CURSOR_DEVELOPMENT_STANDARD.md` 기반으로 rule, skills 생성 / 기존 파일 merge 후 삭제 | `docs/01-01-CURSOR_DEVELOPMENT_STANDARD.md`, `.cursor/rules/00-common.mdc` ~ `90-git-delivery.mdc`, `.agents/skills/*/SKILL.md` (5개) | 현재 rules·skills의 기반 |
+| 16:29 | rules를 좀 더 구체적으로 자세히 만들워줘 | `.cursor/rules/*.mdc` 내용 보강 | — |
+| 16:36 | rules와 skill을 architect 입장에서 개발자에게 설명하는 형태로 자세히 정의해서 반영해줘 | `.cursor/rules/*.mdc`, `.agents/skills/*/SKILL.md` | 아키텍트 노트·이유 중심 재작성 |
+| 16:43 | code inspection에 대한 rule이나 skill은 정의 되어 있나? | 없음 | 미정의 확인 |
+| 16:45 | 이건 나중에 정의하자 | 없음 | code inspection 보류 |
+| 16:50 | hooks.json과 hooks도 만들어줘 | `.cursor/hooks.json`, `shell_guard.py`, `secret_guard.py`, `audit_log.py`, `logs/.gitignore` | 감사 로그는 실행 시 `audit.jsonl` 생성 |
+| 16:56 | https://github.com/ByounggwanLee/Cursor.git 에 현재 디렉토리를 반영해줘 | remote/`main` 반영 | 에이전트 push 제한 있어 로컬 직접 push 포함 |
+| 17:01 | docs에 개발자가 이해하기 쉽게 너의 대한 문서를 만들어줘 | `docs/01-02-CURSOR_AGENT_GUIDE.md` | — |
+| 17:04 | 너를 설치하는 방법을 windows와 mac을 따로따로 만들어줘 | `docs/02-01-INSTALL_WINDOWS.md`, `docs/02-02-INSTALL_MAC.md` | `01-02-CURSOR_AGENT_GUIDE.md`에 링크 반영 |
+| 17:09 | 너랑 react를 개발하기 위한 프로그램 및 plug-in 설치가이드 문서를 windows와 mac을 구분해서 만들어줘 | `docs/03-01-REACT_SETUP_WINDOWS.md`, `docs/03-02-REACT_SETUP_MAC.md` | 설치·에이전트 가이드에 링크 추가 |
+| 17:13 | 내가 너에게 요청한 Prompt와 결과 파일을 Prompt.md에 날짜별로 만들어줘 | `Prompt.md` | 본 문서 최초 작성 |
+| 17:16 | 요청시간, 요청내용, 결과물, 비고 형태의 표로 다시 만들어줘 | `Prompt.md` | 표 형식으로 재작성 |
+| 17:19 | 작업요청시 Prompt.md에 기록하도록 rule에 설정해줘 | `.cursor/rules/00-common.mdc`, `Prompt.md` | AI 작업 순서에 Prompt 이력 의무 추가 |
+| 17:21 | Prompt.md에서 16:06까지 내용은 지워줘 | `Prompt.md` | 14:52~16:06 행 삭제, 16:27부터 유지 |
+| 17:23 | SpringBoot를 개발하기 위한 프로그램 및 plug-in 설치가이드 문서를 windows와 mac을 구분해서 만들어줘 | `docs/04-01-SPRINGBOOT_SETUP_WINDOWS.md`, `docs/04-02-SPRINGBOOT_SETUP_MAC.md` | 설치·에이전트 가이드에 링크 추가 |
+| 17:26 | git관련 plug-in 설치 가이드를 만들어줘 | `docs/06-01-GIT_SETUP.md` | Git CLI·gh·Cursor 확장, OS별 설치 포함 |
+| 17:29 | 커서에서 springboot 실행하는 방법과 Debugging 하는 메뉴얼을 만들어줘 | `docs/04-03-SPRINGBOOT_RUN_DEBUG.md` | Run·Dashboard·gradlew·launch.json·디버그 |
+| 17:32 | 커서에서 React 실행하는 방법과 Debugging 하는 메뉴얼을 만들어줘 | `docs/03-03-REACT_RUN_DEBUG.md` | Vite dev·Chrome launch·Vitest·풀스택 |
+| 17:35 | SpringBoot, React를 빌드에서 Mac, Windows에 배포하고 실행하는 방법을 매뉴얼로 만들어줘 | `docs/05-01-DEPLOY_SPRINGBOOT_REACT.md` | 빌드·묶음·Win/Mac 기동·롤백·운영 승인 |
+| 17:40 | docs문서를 분류해서 번호를 부여하고, Contents.md에 목차를 2 Depth로 만들고 링크를 생성해줘 | `docs/Contents.md`, docs `01-01`~`06-01` 파일명, `README.md` | 상호 링크·제목 번호 반영 |
+| 17:43 | 너랑 Python를 개발하기 위한 프로그램 및 plug-in 설치가이드 문서를 windows와 mac을 구분해서 만들어 | `docs/07-01-PYTHON_SETUP_WINDOWS.md`, `docs/07-02-PYTHON_SETUP_MAC.md` | Contents·설치·에이전트 가이드 링크 |
+| 17:47 | 개발표준으로 markdown을 사용하기 위해 markdown 설명서를 예시을 포함해서 자세히 만들어줘 | `docs/01-03-MARKDOWN_GUIDE.md` | Contents·에이전트 가이드 링크 |
+
+---
+
+## 현재 남아 있는 주요 산출물 (2026-11-28 기준)
+
+```text
+Prompt.md
+README.md
+docs/
+  Contents.md
+  01-01-CURSOR_DEVELOPMENT_STANDARD.md
+  01-02-CURSOR_AGENT_GUIDE.md
+  01-03-MARKDOWN_GUIDE.md
+  02-01-INSTALL_WINDOWS.md
+  02-02-INSTALL_MAC.md
+  03-01-REACT_SETUP_WINDOWS.md
+  03-02-REACT_SETUP_MAC.md
+  03-03-REACT_RUN_DEBUG.md
+  04-01-SPRINGBOOT_SETUP_WINDOWS.md
+  04-02-SPRINGBOOT_SETUP_MAC.md
+  04-03-SPRINGBOOT_RUN_DEBUG.md
+  05-01-DEPLOY_SPRINGBOOT_REACT.md
+  06-01-GIT_SETUP.md
+  07-01-PYTHON_SETUP_WINDOWS.md
+  07-02-PYTHON_SETUP_MAC.md
+.cursor/
+  rules/00-common.mdc … 90-git-delivery.mdc
+  hooks.json
+  hooks/shell_guard.py, secret_guard.py, audit_log.py
+.agents/skills/
+  api-development, java-code-review, sql-review, security-review, unit-test
+```
