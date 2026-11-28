@@ -1,0 +1,138 @@
+---
+description: 아키텍트가 정한 로깅과 관측 표준. 로거 사용법, 로그 레벨 기준, 예외 로그, 기록 위치, trace ID와 MDC, 마스킹, 운영 설정, 메트릭의 기준과 이유. 코드와 로그 설정을 수정할 때 적용한다.
+globs: "**/*.{java,ts,tsx,js,jsx},**/logback*.xml,**/log4j*.xml"
+alwaysApply: false
+---
+
+# 로깅과 관측 표준
+
+> 아키텍트 노트
+> 로그는 장애가 났을 때 우리가 가진 거의 유일한 증거다. 장애 시점에 필요한 질문은 세 가지다.
+> 어떤 요청이었나(trace ID), 누구의 무엇이었나(업무 키), 어디서 왜 실패했나(예외와 원인).
+> 이 셋에 답하지 못하는 로그는 많아도 쓸모가 없고, 개인정보가 섞인 로그는 그 자체가 사고다.
+
+## 1. 로거
+
+- SLF4J `Logger`만 쓴다. Lombok `@Slf4j`를 쓸 수 있다.
+- `System.out`, `System.err`, `printStackTrace`를 금지한다. 운영 수집 대상에 남지 않는다.
+- 문자열을 `+`로 잇지 않는다. 레벨이 꺼져 있어도 문자열 조립 비용이 든다.
+- 예외는 마지막 인자로 넘긴다. 그래야 스택이 남는다.
+
+```java
+// ❌
+System.out.println("user=" + user);
+log.error("조회 실패: " + e.getMessage());
+
+// ✅
+log.info("사용자 생성 완료. userId={}", user.getId());
+log.error("사용자 조회 실패. userId={}", userId, e);
+```
+
+## 2. 레벨 기준
+
+레벨은 "운영자가 이 로그를 보고 무엇을 해야 하는가"로 정한다.
+
+| 레벨 | 의미 | 운영자 행동 | 예 |
+| --- | --- | --- | --- |
+| ERROR | 요청이 실패했고 사람이 봐야 한다 | 즉시 확인 | DB 연결 실패, 외부 시스템 오류, 예상하지 못한 예외 |
+| WARN | 처리는 됐지만 정상이 아니다 | 추세 확인 | 재시도 발생, 권한 거부, 폐기 예정 API 호출 |
+| INFO | 업무 이벤트의 시작과 결과 | 이력 조회 | 주문 생성, 결제 승인, 배치 완료 건수 |
+| DEBUG | 개발과 분석용 상세 | 운영 기본 꺼짐 | 검색 조건, 분기 결과 |
+| TRACE | 매우 상세한 흐름 | 운영 금지 | 루프 내부 값 |
+
+- 사용자 입력 오류(400)와 업무 예외(404, 409)는 ERROR가 아니다. WARN 또는 INFO다.
+- ERROR가 많으면 알람이 무시된다. 진짜 장애만 ERROR로 남긴다.
+
+## 3. 어디서 기록하는가
+
+**왜**: 같은 예외를 여러 계층에서 남기면 장애 하나가 로그 다섯 줄이 되고, 건수 집계가 틀어진다.
+
+- 예외는 처리하는 곳 한 곳에서만 기록한다. 기본 위치는 `GlobalExceptionHandler`다.
+- 다시 던지는 계층에서는 기록하지 않는다.
+- 업무 이벤트 INFO는 Service에서 결과가 확정된 뒤 남긴다.
+- 반복문 안에서 건마다 INFO를 남기지 않는다. 처리 건수를 마지막에 한 번 남긴다.
+
+```java
+// ❌ 잡고 기록하고 다시 던진다 (중복 기록)
+catch (FeignException e) {
+    log.error("결제 실패", e);
+    throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR, e);
+}
+
+// ✅ 원인만 담아 던지고, Handler 한 곳에서 기록한다
+catch (FeignException e) {
+    throw new BusinessException(ErrorCode.EXTERNAL_SERVICE_ERROR, e);
+}
+```
+
+## 4. trace ID와 MDC
+
+- 요청이 들어오면 필터에서 trace ID를 만들거나 `X-Trace-Id` 헤더 값을 받아 MDC에 넣는다.
+- 응답 헤더에도 같은 trace ID를 넣어, 사용자 문의 시 로그를 바로 찾게 한다.
+- 외부 API 호출 시 trace ID를 헤더로 전달한다.
+- 요청이 끝나면 `finally`에서 MDC를 비운다. 스레드 재사용 시 다른 요청 값이 섞인다.
+- `@Async`, Executor, Virtual Thread로 넘어갈 때는 MDC를 복사하는 TaskDecorator를 쓴다.
+
+```java
+@Override
+protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                FilterChain chain) throws ServletException, IOException {
+    String traceId = Optional.ofNullable(request.getHeader(TRACE_HEADER))
+            .orElseGet(() -> UUID.randomUUID().toString());
+    MDC.put(TRACE_ID_KEY, traceId);
+    response.setHeader(TRACE_HEADER, traceId);
+    try {
+        chain.doFilter(request, response);
+    } finally {
+        MDC.clear();
+    }
+}
+```
+
+```xml
+<pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId}] %logger{36} - %msg%n</pattern>
+```
+
+## 5. 무엇을 남기는가
+
+| 남긴다 | 남기지 않는다 |
+| --- | --- |
+| trace ID | 비밀번호 |
+| 업무 키(`userId`, `orderId`) | Access Token, Refresh Token, API 키 |
+| 처리 결과, 건수, 소요 시간 | 카드 번호, 계좌 번호, 주민등록번호 |
+| 외부 호출 대상과 응답 상태 | 요청·응답 본문 전체 |
+| 예외와 원인 | `Authorization`, `Cookie` 헤더 |
+
+- 이메일, 전화번호가 꼭 필요하면 마스킹한다. 예: `ho***@example.com`, `010-****-5678`.
+- 객체 전체를 로그에 넣지 않는다. `toString`에 민감 필드가 섞일 수 있다.
+- 프론트 `console`에도 토큰, 헤더, 개인정보를 남기지 않는다. 운영 빌드에서는 `console.log`를 제거한다.
+
+## 6. 운영 설정
+
+- profile별 레벨을 나눈다.
+
+| profile | 기본 레벨 | 비고 |
+| --- | --- | --- |
+| `local` | DEBUG | SQL 로그 허용 |
+| `dev` | DEBUG | |
+| `test` | INFO | |
+| `prod` | INFO | DEBUG, TRACE, SQL 파라미터 로그 금지 |
+
+- 운영 로그는 JSON 같은 구조화 형식으로 수집 시스템에 보낸다.
+- 로그 파일은 크기와 기간으로 롤링하고 보존 기간을 정한다.
+
+## 7. 메트릭과 상태
+
+- Spring Boot Actuator로 `health`를 노출한다. 그 외 엔드포인트는 내부망과 인증 뒤에 둔다.
+- 요청 수, 응답 시간, 오류율, 커넥션 풀 사용량, 외부 호출 실패율을 수집한다.
+- 알람은 ERROR 로그 건수보다 오류율과 지연 시간을 기준으로 건다.
+
+## 리뷰 체크리스트
+
+- [ ] `System.out`, `printStackTrace`, 문자열 연결 로그가 없다
+- [ ] 예외가 마지막 인자로 넘어가 스택이 남는다
+- [ ] 같은 예외를 여러 곳에서 기록하지 않는다
+- [ ] 업무 예외를 ERROR로 남기지 않는다
+- [ ] 로그 패턴에 trace ID가 있고 MDC가 정리된다
+- [ ] 비밀번호, 토큰, 개인정보가 로그에 없다
+- [ ] 운영 profile에서 DEBUG가 꺼져 있다

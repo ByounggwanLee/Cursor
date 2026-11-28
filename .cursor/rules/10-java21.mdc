@@ -1,0 +1,186 @@
+---
+description: 아키텍트가 정한 Java 21 언어 표준. 버전, 타입, 클래스 설계, Record, Optional, 예외, Stream, 자원, 동시성, JavaDoc의 기준과 이유. Java 소스를 작성하거나 수정할 때 적용한다.
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# Java 21 개발 표준
+
+> 아키텍트 노트
+> Java 21은 LTS다. 정식 기능만 표준으로 삼는다. 새 문법은 "짧아지는가"보다 "읽는 사람이 오해하지 않는가"로 판단한다.
+> 이 Rule은 언어 수준 규칙이다. 계층과 트랜잭션은 `20-springboot`를 따른다.
+
+## 1. 버전과 Preview
+
+- 빌드의 Java 버전은 Gradle toolchain 한 곳에서 관리한다. IDE 설정에 의존하지 않는다.
+- Preview 기능은 운영 JVM 옵션과 다음 버전 호환을 보장하지 않는다. 승인 없이 쓰지 않는다.
+- Java 21 Preview인 Structured Concurrency, Scoped Values, String Templates는 금지한다.
+
+```gradle
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+```
+
+## 2. 클래스와 메서드 설계
+
+**왜**: 클래스 하나가 여러 이유로 바뀌면 작은 수정이 넓은 회귀를 만든다.
+
+- 클래스는 하나의 책임을 가진다. 이름으로 설명되지 않으면 책임이 둘 이상이다.
+- 필드는 `private`이다. 상태 변경은 의미 있는 메서드로만 한다. 무분별한 setter를 두지 않는다.
+- 상속보다 합성을 우선한다. 재사용만을 위한 상속을 만들지 않는다.
+- 객체는 생성 시점에 유효해야 한다. 생성자나 정적 팩토리에서 검증한다.
+- 메서드는 한 가지 일을 한다. 조건이 깊어지면 조기 반환하거나 메서드로 나눈다.
+- 파라미터가 많으면 의미 있는 객체로 묶는다.
+
+```java
+// ❌ 상태가 아무 곳에서나 바뀐다
+order.setStatus("CANCEL");
+
+// ✅ 업무 의미를 가진 메서드로 바꾼다
+public void cancel() {
+    if (status == OrderStatus.SHIPPED) {
+        throw new BusinessException(ErrorCode.ORDER_ALREADY_SHIPPED);
+    }
+    status = OrderStatus.CANCELED;
+}
+```
+
+## 3. 타입
+
+**왜**: 타입은 컴파일러가 대신 리뷰해 주는 계약이다. 숨길수록 런타임 오류가 늘어난다.
+
+| 상황 | 기준 |
+| --- | --- |
+| `var` | 우변만 보고 타입이 보일 때만. 예: `var users = new ArrayList<User>()` |
+| public 반환 타입 | 항상 명시 |
+| Raw type | 금지 |
+| 날짜, 시간 | `java.time` (`LocalDate`, `Instant`) |
+| 금액 | `BigDecimal`. `double` 금지 |
+| 컬렉션 선언 | `List`, `Set`, `Map` 인터페이스 |
+| 불변 컬렉션 | `List.of`, `Set.of`, `Map.of` |
+| 순서가 의미 있는 컬렉션 | Java 21 `SequencedCollection`의 `getFirst`, `getLast` |
+
+```java
+// ❌ 타입이 보이지 않고 금액이 부정확하다
+public var total(List items) { double sum = 0; ... }
+
+// ✅
+public BigDecimal total(List<OrderItem> items) {
+    return items.stream()
+            .map(OrderItem::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+}
+```
+
+## 4. Record
+
+**언제 쓰는가**: 값만 운반하고 바뀌지 않는 객체. API Request, Response, 조회 결과, 설정 묶음.
+
+**쓰지 않는 곳**: JPA Entity, 상태가 바뀌는 도메인 객체, 업무 흐름이 많은 객체.
+
+- 변경 가능한 컬렉션을 받으면 생성자에서 복사한다. 그렇지 않으면 "불변"이 거짓이 된다.
+
+```java
+public record UserResponse(Long userId, String userName, String email) {
+    public static UserResponse from(User user) {
+        return new UserResponse(user.getId(), user.getName(), user.getEmail());
+    }
+}
+
+public record OrderRequest(List<Long> itemIds) {
+    public OrderRequest {
+        itemIds = List.copyOf(itemIds);
+    }
+}
+```
+
+## 5. Optional
+
+**왜**: Optional은 "값이 없을 수 있다"는 반환 계약이다. 필드나 파라미터에 쓰면 null 검사가 두 겹이 된다.
+
+- 반환 타입에만 쓴다. 필드, 파라미터, 컬렉션 요소, 중첩 Optional을 금지한다.
+- `get()`을 바로 호출하지 않는다. 없을 때의 동작을 코드로 적는다.
+- `orElse(expensiveCall())`은 항상 실행된다. 비용이 있으면 `orElseGet`을 쓴다.
+
+```java
+User user = userRepository.findById(id)
+        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+```
+
+## 6. 분기와 패턴 매칭
+
+- 값을 고르는 분기는 switch expression을 쓴다. `break` 누락이 구조적으로 사라진다.
+- enum과 sealed 타입은 모든 경우를 나열하고, 의미 없는 `default`로 누락을 숨기지 않는다.
+- `instanceof` 패턴 매칭은 캐스팅을 줄일 때 쓴다. 3단 이상 중첩하지 않는다.
+
+```java
+String label = switch (status) {
+    case ACTIVE -> "사용";
+    case INACTIVE -> "중지";
+    case DELETED -> "삭제";
+};
+```
+
+## 7. 예외
+
+**왜**: 예외를 삼키면 장애가 "조용한 데이터 오류"로 바뀐다. 운영에서 가장 비싼 결함이다.
+
+- 빈 catch를 금지한다. `catch (Exception e)`로 모든 것을 잡지 않는다.
+- 다시 던질 때 원인 예외를 넘긴다.
+- 업무 예외는 `BusinessException(ErrorCode)` 계열, 시스템 예외는 원인과 함께 상위로 보낸다.
+- 예외를 정상 흐름 제어에 쓰지 않는다.
+
+```java
+// ❌
+try { reader.read(); } catch (IOException e) {}
+
+// ✅
+try (var reader = Files.newBufferedReader(path)) {
+    return reader.readLine();
+} catch (IOException e) {
+    throw new FileReadException(path, e);
+}
+```
+
+## 8. Stream과 자원
+
+- Stream은 가독성이 좋아질 때만 쓴다. 단순 반복은 `for`가 낫다.
+- Stream 안에서 바깥 변수나 컬렉션을 바꾸지 않는다.
+- 파이프라인이 길면 단계별 메서드로 나눈다.
+- 병렬 Stream은 측정과 스레드 안전 확인 후에만 쓴다.
+- `AutoCloseable`은 try-with-resources로 닫는다.
+
+## 9. 동시성과 Virtual Thread
+
+**왜**: Virtual Thread는 스레드를 싸게 만들 뿐, DB 커넥션이나 외부 API 한도를 늘려 주지 않는다.
+
+| 판단 | 기준 |
+| --- | --- |
+| 적용 | 외부 호출과 I/O 대기가 긴 작업 |
+| 비적용 | CPU 계산 위주 작업 |
+| 동시 실행 제한 | Semaphore 등으로 DB 풀, 외부 API 한도에 맞춘다 |
+| 확인 | `synchronized`, native 호출로 인한 pinning |
+| 금지 | `ThreadLocal`에 요청 상태를 쌓아 두는 방식 |
+
+- 공유 가변 상태를 만들지 않는다. 필요하면 동시성 컬렉션을 쓴다.
+- 스레드를 직접 대량으로 만들지 않는다. `ExecutorService`는 종료를 보장한다.
+- `CompletableFuture`는 예외 처리 단계를 반드시 둔다.
+
+## 10. JavaDoc과 보안
+
+- JavaDoc은 공개 API와 공통 라이브러리에만 단다. `@param`, `@return`, `@throws`는 실제 시그니처와 같아야 한다.
+- 비밀번호, 토큰 필드를 `toString`에 포함하지 않는다. Lombok `@ToString`이면 제외한다.
+- 신뢰할 수 없는 입력을 Java 직렬화로 역직렬화하지 않는다.
+
+## 리뷰 체크리스트
+
+- [ ] Preview 기능, Raw type, `double` 금액이 없다
+- [ ] public 메서드의 반환 타입이 명시돼 있다
+- [ ] Optional이 반환 타입에만 있고 `get()` 직접 호출이 없다
+- [ ] 빈 catch가 없고 원인 예외가 유지된다
+- [ ] 자원이 try-with-resources로 닫힌다
+- [ ] Virtual Thread 사용 시 동시 실행 한도가 따로 있다
+- [ ] setter 대신 의미 있는 메서드로 상태를 바꾼다

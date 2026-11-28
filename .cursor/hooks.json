@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python .cursor/hooks/shell_guard.py",
+        "timeout": 10,
+        "failClosed": true
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "python .cursor/hooks/secret_guard.py",
+        "timeout": 10
+      }
+    ],
+    "afterShellExecution": [
+      {
+        "command": "python .cursor/hooks/audit_log.py",
+        "timeout": 10
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "python .cursor/hooks/audit_log.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

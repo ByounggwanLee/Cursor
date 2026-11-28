@@ -1,0 +1,184 @@
+---
+description: 아키텍트가 정한 React와 TypeScript 프론트엔드 표준. 디렉터리, 이름, 컴포넌트, Hook, 타입, 상태, API 호출, 화면 상태, 라우팅, 보안, 빌드의 기준과 이유. TS, TSX, JS, JSX, CSS를 수정할 때 적용한다.
+globs: "**/*.{ts,tsx,js,jsx,css}"
+alwaysApply: false
+---
+
+# React 개발 표준
+
+> 아키텍트 노트
+> 프론트엔드도 백엔드와 같은 원칙을 쓴다. 화면은 Controller처럼 사용자 입력과 출력만 다루고, 데이터 호출은 Service처럼 별도 계층에 둔다.
+> 화면이 API 주소, 응답 해석, 오류 변환을 직접 하면 같은 코드가 모든 화면에 복제된다.
+
+## 1. 환경
+
+- React 함수 컴포넌트, Hooks, TypeScript strict, Vite를 쓴다. 클래스 컴포넌트를 새로 만들지 않는다.
+- 기존 React 버전, 상태 라이브러리, 폴더 구조를 유지한다.
+- 라이브러리 추가는 `00-common`의 의존성 기준을 따른다.
+
+## 2. 디렉터리
+
+기능 중심 구조를 쓴다. 기능을 추가하거나 지울 때 한 폴더만 보면 되게 하기 위해서다.
+
+```text
+src/
+ ├── components/common/     # Button, Input, Modal처럼 업무와 무관한 공통 UI
+ ├── components/layout/     # Header, Sidebar
+ ├── features/user/         # 업무 기능 하나
+ │    ├── components/       # 이 기능에서만 쓰는 UI
+ │    ├── hooks/            # useUser 같은 화면 로직
+ │    ├── services/         # userApi.ts. API 호출
+ │    └── types/            # UserResponse 같은 타입
+ ├── pages/                 # 라우트와 1:1인 화면
+ ├── routes/                # 라우터 설정, ProtectedRoute
+ ├── services/              # 공통 API 클라이언트, ApiError
+ └── types/                 # ApiResponse 같은 공통 타입
+```
+
+| 백엔드 | 프론트 | 책임 |
+| --- | --- | --- |
+| Controller | `pages`, `components` | 입력과 화면 출력 |
+| Service | `features/*/hooks` | 화면 로직, 상태 조합 |
+| Repository | `features/*/services` | HTTP 호출 |
+| DTO | `features/*/types` | 백엔드 DTO와 같은 이름과 필드 |
+| 공통 응답 | `services/apiClient.ts` | `ApiResponse` 해석, 오류 변환 |
+
+| 대상 | 형식 | 예 |
+| --- | --- | --- |
+| 컴포넌트 파일 | PascalCase | `UserList.tsx` |
+| Hook 파일 | `use` + PascalCase | `useUser.ts` |
+| 서비스 파일 | camelCase | `userApi.ts` |
+| 함수 | camelCase | `getUserList` |
+| 상수 | UPPER_SNAKE_CASE | `DEFAULT_PAGE_SIZE` |
+| 타입 | PascalCase | `UserResponse` |
+
+## 3. 컴포넌트
+
+**왜**: 큰 컴포넌트는 리렌더링 범위, 테스트 범위, 리뷰 범위를 모두 키운다.
+
+- 한 컴포넌트는 한 화면 책임만 가진다. 200줄을 넘으면 분리를 검토한다.
+- 반복 UI는 `components/common`으로 올린다. 기존 공통 컴포넌트가 있으면 새로 만들지 않는다.
+- Props는 타입으로 정의한다. 쓰지 않는 props를 여러 단계 내려보내지 않는다.
+- 화면 로직이 커지면 custom hook으로 옮기고, 컴포넌트는 렌더링에 집중한다.
+
+## 4. Hook
+
+**왜**: Hook 호출 순서가 바뀌면 React가 상태를 잘못 연결한다. 의존성 누락은 오래된 값을 쓰는 버그를 만든다.
+
+- Hook은 컴포넌트나 custom hook의 최상위에서만 호출한다. 조건문, 반복문 안에서 호출하지 않는다.
+- `useEffect` 의존성 배열에 내부에서 쓰는 값을 모두 넣는다. lint 경고를 끄지 않는다.
+- 비동기 effect는 정리 함수로 취소하거나 결과를 무시한다.
+- 계산으로 얻을 수 있는 값을 effect로 state에 복사하지 않는다.
+- `useMemo`, `useCallback`, `memo`는 측정된 렌더링 비용이 있을 때만 쓴다.
+- `useRef`는 렌더링과 무관한 값이나 DOM 참조에만 쓴다.
+
+```tsx
+useEffect(() => {
+  const controller = new AbortController()
+  getUser(userId, controller.signal).then(setUser).catch(setError)
+  return () => controller.abort()
+}, [userId])
+```
+
+## 5. 타입
+
+**왜**: 타입은 백엔드 계약을 화면까지 끌고 오는 수단이다. `any`는 그 계약을 끊는다.
+
+- `any`를 쓰지 않는다. 정말 필요하면 이유를 한 줄 주석으로 남기고 범위를 좁힌다.
+- API 요청과 응답 타입을 백엔드 DTO와 같은 이름, 같은 필드로 정의한다.
+- `null`, `undefined` 가능성을 타입에 적는다. `as` 단언으로 검사를 건너뛰지 않는다.
+- 상태 값은 union 리터럴로 표현한다.
+
+```ts
+export interface ApiResponse<T> {
+  success: boolean
+  code: string
+  message: string
+  data: T | null
+}
+
+export interface UserResponse {
+  userId: number
+  userName: string
+  email: string
+}
+
+type LoadState = 'idle' | 'loading' | 'success' | 'error'
+```
+
+## 6. 상태
+
+| 종류 | 도구 | 예 |
+| --- | --- | --- |
+| 컴포넌트 내부 | `useState` | 입력값, 모달 열림 |
+| 복잡한 전이 | `useReducer` | 여러 단계 폼 |
+| 서버 데이터 | 프로젝트 표준 서버 상태 방식 | 사용자 목록 |
+| 전역 UI | 프로젝트 표준 전역 상태 | 로그인 사용자, 테마 |
+
+- 서버 데이터와 입력 중 UI 상태를 한 객체에 섞지 않는다.
+- 같은 데이터를 두 곳에 저장하지 않는다. 출처는 하나다.
+- 상태는 새 객체로 바꾼다. 기존 배열과 객체를 직접 수정하지 않는다.
+- 전역 상태는 여러 화면이 실제로 공유할 때만 만든다.
+
+## 7. API 호출
+
+**왜**: 주소, timeout, 인증 헤더, 오류 변환을 한 곳에 모으면 정책 변경이 한 파일 수정으로 끝난다.
+
+- 컴포넌트에서 `fetch`, `axios`를 직접 호출하지 않는다. `features/*/services`가 공통 클라이언트를 쓴다.
+- Base URL은 `import.meta.env.VITE_API_BASE_URL`이다. 환경마다 `.env.*`로 나눈다.
+- timeout을 둔다. 중복 요청을 막고, 화면을 떠나면 요청을 취소한다.
+- `success`가 false이면 공통 클라이언트가 `ApiError`로 바꿔 던진다.
+
+```ts
+// services/apiClient.ts
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL,
+  timeout: 10000,
+})
+
+// features/user/services/userApi.ts
+export async function getUser(id: number, signal?: AbortSignal): Promise<UserResponse> {
+  const { data } = await api.get<ApiResponse<UserResponse>>(`/api/v1/users/${id}`, { signal })
+  if (!data.success || data.data == null) {
+    throw new ApiError(data.code, data.message)
+  }
+  return data.data
+}
+```
+
+## 8. 화면 상태와 폼
+
+사용자는 "데이터가 없음", "불러오는 중", "실패"를 구분할 수 있어야 한다.
+
+- 모든 데이터 화면은 loading, empty, error, success 네 상태를 그린다.
+- 오류 문구는 서버 `message`를 쓰고, 내부 예외 문장은 보여 주지 않는다.
+- 폼은 클라이언트에서 필수값과 형식을 검사하고, 서버 검증 결과도 해당 입력 옆에 보여 준다.
+- 제출 중에는 버튼을 비활성화해 중복 제출을 막는다.
+- 공통 Button, Input, Modal을 쓰고, 키보드 접근과 `label`을 지킨다.
+
+## 9. 라우팅과 인증
+
+- URL과 `pages` 컴포넌트를 1:1로 매핑한다. 없는 경로는 404 화면으로 보낸다.
+- 인증 화면은 `ProtectedRoute`로 감싼다. 메뉴 숨김은 편의일 뿐 권한 검사가 아니다. 최종 판단은 백엔드다.
+- 토큰 만료 시 재발급 요청이 동시에 여러 번 나가지 않게 한다.
+- 로그아웃 시 인증 상태와 캐시된 사용자 데이터를 지운다.
+
+## 10. 보안과 빌드
+
+- `dangerouslySetInnerHTML`을 금지한다. 불가피하면 검증된 sanitizer를 거친다.
+- `VITE_` 변수는 번들에 포함돼 누구나 볼 수 있다. secret을 넣지 않는다.
+- 토큰과 개인정보를 localStorage, sessionStorage, `console`에 두지 않는다.
+- 외부 URL 이동은 허용 목록으로 검사한다.
+- 대량 목록은 페이지 단위로 요청한다. 필요하면 가상 스크롤을 쓴다.
+- 운영 빌드는 `vite build` 결과를 쓴다. 운영 source map 공개 여부를 정한다.
+- 서버는 SPA fallback을 설정해 새로고침 404를 막는다.
+
+## 리뷰 체크리스트
+
+- [ ] 컴포넌트에서 API를 직접 호출하지 않는다
+- [ ] `any`, 불필요한 `as`가 없다
+- [ ] Hook이 최상위에서 호출되고 의존성 배열이 완전하다
+- [ ] loading, empty, error 상태가 있다
+- [ ] 제출 중복이 막혀 있다
+- [ ] 토큰, secret, 개인정보가 저장소와 콘솔에 없다
+- [ ] 타입 이름과 필드가 백엔드 DTO와 같다

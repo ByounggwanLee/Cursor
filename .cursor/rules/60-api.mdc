@@ -1,0 +1,201 @@
+---
+description: 아키텍트가 정한 REST API 계약 표준. 경로와 메서드, Controller 작성, 공통 응답, 오류 코드와 HTTP 상태, 검증 오류, 페이징, 하위 호환, OpenAPI의 기준과 이유. Controller와 DTO를 수정할 때 적용한다.
+globs: "**/{controller,dto}/**/*.java,**/*Controller.java,**/*Request.java,**/*Response.java"
+alwaysApply: false
+---
+
+# API 표준
+
+> 아키텍트 노트
+> API는 우리 팀만의 코드가 아니라 프론트, 다른 서비스, 외부 고객과의 계약이다.
+> 계약은 한 번 배포되면 우리 마음대로 바꿀 수 없다. 그래서 응답 형식과 오류 코드를 처음부터 하나로 고정한다.
+
+## 1. 경로와 메서드
+
+- 접두어는 `/api/v1`이다. 리소스는 복수 명사, 소문자, 단어 구분은 `-`다.
+- 동사를 경로에 넣지 않는다. 동작은 HTTP 메서드로 표현한다.
+- 하위 리소스는 소유 관계가 분명할 때만 중첩한다. 2단계를 넘기지 않는다.
+
+| 메서드 | 경로 | 의미 | 성공 |
+| --- | --- | --- | --- |
+| GET | `/api/v1/users` | 목록 | 200 |
+| GET | `/api/v1/users/{id}` | 단건 | 200 |
+| POST | `/api/v1/users` | 생성 | 201 |
+| PUT | `/api/v1/users/{id}` | 전체 교체 | 200 |
+| PATCH | `/api/v1/users/{id}` | 일부 수정 | 200 |
+| DELETE | `/api/v1/users/{id}` | 삭제 | 200 |
+| GET | `/api/v1/users/{id}/orders` | 사용자의 주문 목록 | 200 |
+
+```text
+❌ POST /api/v1/getUser
+❌ GET  /api/v1/user/delete/1
+✅ DELETE /api/v1/users/1
+```
+
+- GET은 상태를 바꾸지 않는다.
+- 업무 동작이 CRUD로 표현되지 않으면 하위 리소스로 표현한다. 예: `POST /api/v1/orders/{id}/cancel`.
+- 재요청에 안전해야 하는 생성·결제 API는 멱등 키(`Idempotency-Key` 헤더)를 검토한다.
+
+## 2. Controller 작성
+
+- `@RestController`와 클래스 단위 `@RequestMapping`을 쓴다.
+- 본문은 `@Valid @RequestBody`, 경로는 `@PathVariable`, 검색 조건은 `@ModelAttribute` 또는 `@RequestParam`이다.
+- Entity를 받거나 반환하지 않는다. Request DTO와 Response DTO만 쓴다.
+- `HttpServletRequest`를 Service로 넘기지 않는다.
+
+```java
+@RestController
+@RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
+public class UserController {
+    private final UserService userService;
+
+    @GetMapping("/{id}")
+    public ApiResponse<UserResponse> getUser(@PathVariable Long id) {
+        return ApiResponse.ok(userService.getUser(id));
+    }
+
+    @GetMapping
+    public ApiResponse<PageResponse<UserResponse>> getUsers(
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(userService.getUsers(pageable));
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<UserResponse>> createUser(
+            @Valid @RequestBody UserCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.created(userService.createUser(request)));
+    }
+}
+```
+
+## 3. 공통 응답
+
+**왜**: 응답 형식이 API마다 다르면 프론트가 API마다 해석 코드를 따로 만든다.
+
+모든 API는 `ApiResponse<T>` 하나로 감싼다. 성공과 실패의 최상위 필드가 같다.
+
+| 필드 | 타입 | 의미 |
+| --- | --- | --- |
+| `success` | boolean | 처리 성공 여부 |
+| `code` | string | 업무 결과 코드. 성공은 `SUCCESS` |
+| `message` | string | 사용자에게 보여 줄 한글 메시지 |
+| `data` | object, null | 결과. 실패 시 null |
+| `errors` | array | 검증 실패 필드 목록. 그 외에는 빈 배열 |
+
+```json
+{
+  "success": true,
+  "code": "SUCCESS",
+  "message": "정상 처리되었습니다.",
+  "data": { "userId": 1, "userName": "홍길동", "email": "hong@example.com" },
+  "errors": []
+}
+```
+
+```json
+{
+  "success": false,
+  "code": "USER_NOT_FOUND",
+  "message": "사용자 정보를 찾을 수 없습니다.",
+  "data": null,
+  "errors": []
+}
+```
+
+## 4. 오류 코드와 HTTP 상태
+
+`code`는 업무 의미, HTTP 상태는 전송 의미다. 둘을 따로 정하고 섞지 않는다.
+
+| 상황 | HTTP | code 예 |
+| --- | --- | --- |
+| 형식 검증 실패 | 400 | `VALIDATION_FAILED` |
+| 잘못된 요청 값 | 400 | `INVALID_INPUT_VALUE` |
+| 인증 없음, 토큰 만료 | 401 | `AUTHENTICATION_FAILED`, `TOKEN_EXPIRED` |
+| 권한 부족 | 403 | `ACCESS_DENIED` |
+| 대상 없음 | 404 | `USER_NOT_FOUND` |
+| 중복, 상태 충돌 | 409 | `USER_ALREADY_EXISTS` |
+| 외부 시스템 오류 | 502 | `EXTERNAL_SERVICE_ERROR` |
+| 예상하지 못한 오류 | 500 | `INTERNAL_SERVER_ERROR` |
+
+- 코드 이름은 `도메인_상황` 형식의 UPPER_SNAKE_CASE다.
+- 코드는 `ErrorCode` enum 한 곳에서 관리한다. 같은 의미의 코드를 두 개 만들지 않는다.
+- 오류 변환은 `GlobalExceptionHandler` 한 곳에서 한다. Controller에서 try-catch로 응답을 만들지 않는다.
+- 500 응답의 메시지는 고정 문구다. 내부 예외 메시지와 스택을 내보내지 않는다.
+
+## 5. 검증 오류
+
+검증 실패는 어떤 입력이 왜 틀렸는지 화면이 바로 보여 줄 수 있게 내려 준다.
+
+```json
+{
+  "success": false,
+  "code": "VALIDATION_FAILED",
+  "message": "입력값을 확인해 주세요.",
+  "data": null,
+  "errors": [
+    { "field": "email", "rejectedValue": "abc", "reason": "올바른 이메일 형식이 아닙니다." }
+  ]
+}
+```
+
+비밀번호 같은 민감 필드는 `rejectedValue`를 비운다.
+
+## 6. 페이징
+
+- 목록은 항상 페이징한다. 기본 `size`는 20, 최대 100이다.
+- 페이지 번호는 0부터 시작한다.
+- `Page`를 그대로 반환하지 않는다. 필요한 필드만 가진 `PageResponse`로 바꾼다.
+
+```json
+{
+  "content": [ { "userId": 1, "userName": "홍길동" } ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 153,
+  "totalPages": 8,
+  "hasNext": true
+}
+```
+
+## 7. 하위 호환
+
+**왜**: 배포 순서가 서버 먼저, 화면 나중일 수 있다. 그 사이에도 기존 화면은 동작해야 한다.
+
+| 변경 | 호환 | 처리 |
+| --- | --- | --- |
+| 응답 필드 추가 | 호환 | 승인 후 추가 |
+| 선택 요청 필드 추가 | 호환 | 승인 후 추가 |
+| 필드 삭제, 이름 변경, 타입 변경 | 깨짐 | 새 버전 또는 단계적 폐기 |
+| 필수 요청 필드 추가 | 깨짐 | 새 버전 또는 기본값 |
+| 오류 코드 의미 변경 | 깨짐 | 새 코드 추가 |
+
+기존 필드를 바꿀 때는 새 필드 추가 → 클라이언트 전환 → 기존 필드 `@Deprecated` 표시 → 제거 순서로 진행한다.
+
+## 8. OpenAPI
+
+- SpringDoc으로 문서를 생성한다. 문서는 구현과 함께 같은 PR에서 바꾼다.
+- 각 API에 요약, 설명, 파라미터 필수 여부, 성공 스키마, 오류 상태 코드, 인증 필요 여부를 적는다.
+- 예시 값은 실제 개인정보가 아닌 값으로 적는다.
+
+```java
+@Operation(summary = "사용자 단건 조회", description = "ID로 사용자를 조회한다.")
+@ApiResponses({
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
+})
+@GetMapping("/{id}")
+public ApiResponse<UserResponse> getUser(@PathVariable Long id) { ... }
+```
+
+## 리뷰 체크리스트
+
+- [ ] 경로가 `/api/v1` + 복수 명사이고 동사가 없다
+- [ ] 메서드와 HTTP 상태가 표와 맞다
+- [ ] 응답이 `ApiResponse`로 감싸져 있고 Entity가 없다
+- [ ] 오류 코드가 `ErrorCode`에 있고 중복이 없다
+- [ ] 검증 실패에 `errors`가 채워진다
+- [ ] 목록이 `PageResponse`로 나가고 최대 `size`가 있다
+- [ ] 기존 필드를 삭제하거나 이름을 바꾸지 않았다
+- [ ] OpenAPI가 구현과 같다
