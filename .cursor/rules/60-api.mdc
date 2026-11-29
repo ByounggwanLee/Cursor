@@ -19,12 +19,14 @@ alwaysApply: false
 | 메서드 | 경로 | 의미 | 성공 |
 | --- | --- | --- | --- |
 | GET | `/api/v1/users` | 목록 | 200 |
-| GET | `/api/v1/users/{id}` | 단건 | 200 |
+| GET | `/api/v1/users/{userId}` | 단건 | 200 |
 | POST | `/api/v1/users` | 생성 | 201 |
-| PUT | `/api/v1/users/{id}` | 전체 교체 | 200 |
-| PATCH | `/api/v1/users/{id}` | 일부 수정 | 200 |
-| DELETE | `/api/v1/users/{id}` | 삭제 | 200 |
-| GET | `/api/v1/users/{id}/orders` | 사용자의 주문 목록 | 200 |
+| PUT | `/api/v1/users/{userId}` | 전체 교체 | 200 |
+| PATCH | `/api/v1/users/{userId}` | 일부 수정 | 200 |
+| DELETE | `/api/v1/users/{userId}` | 삭제 | 200 |
+| GET | `/api/v1/users/{userId}/orders` | 사용자의 주문 목록 | 200 |
+
+React API Function·DTO 이름과의 일치는 `65-fe-be-naming-match`를 따른다. Path variable은 리소스 식별 필드와 같은 camelCase(`userId`)를 쓴다.
 
 ```text
 ❌ POST /api/v1/getUser
@@ -50,25 +52,27 @@ alwaysApply: false
 public class UserController {
     private final UserService userService;
 
-    @GetMapping("/{id}")
-    public ApiResponse<UserResponse> getUser(@PathVariable Long id) {
-        return ApiResponse.ok(userService.getUser(id));
+    @GetMapping("/{userId}")
+    public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long userId) {
+        return ApiResponse.ok(userService.getUserDetail(userId));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<UserResponse>> getUsers(
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(userService.getUsers(pageable));
+    public ApiResponse<PageResponse<UserResponse>> getUserList(
+            @ModelAttribute UserListRequest request) {
+        return ApiResponse.ok(userService.getUserList(request));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UserResponse>> createUser(
+    public ResponseEntity<ApiResponse<UserCreateResponse>> createUser(
             @Valid @RequestBody UserCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created(userService.createUser(request)));
     }
 }
 ```
+
+Controller·Service 메서드 이름은 React `userApi` 함수와 같다 (`getUserList`, `getUserDetail`, `createUser`).
 
 ## 3. 공통 응답
 
@@ -185,8 +189,8 @@ public class UserController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
 })
-@GetMapping("/{id}")
-public ApiResponse<UserResponse> getUser(@PathVariable Long id) { ... }
+@GetMapping("/{userId}")
+public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long userId) { ... }
 ```
 
 ## 리뷰 체크리스트
@@ -199,3 +203,4 @@ public ApiResponse<UserResponse> getUser(@PathVariable Long id) { ... }
 - [ ] 목록이 `PageResponse`로 나가고 최대 `size`가 있다
 - [ ] 기존 필드를 삭제하거나 이름을 바꾸지 않았다
 - [ ] OpenAPI가 구현과 같다
+- [ ] React API와 URL·Method·함수명·DTO가 일치한다 (`65-fe-be-naming-match`)

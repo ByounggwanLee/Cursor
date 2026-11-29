@@ -128,6 +128,8 @@ type LoadState = 'idle' | 'loading' | 'success' | 'error'
 - Base URL은 `import.meta.env.VITE_API_BASE_URL`이다. 환경마다 `.env.*`로 나눈다.
 - timeout을 둔다. 중복 요청을 막고, 화면을 떠나면 요청을 취소한다.
 - `success`가 false이면 공통 클라이언트가 `ApiError`로 바꿔 던진다.
+- **Naming Match**: URL, HTTP Method, 함수명, Request/Response 타입·필드는 백엔드와 같게 맞춘다. 상세는 `65-fe-be-naming-match`다.
+- API 파일은 `{resource}Api.ts`, 함수는 Controller/Service와 동일 이름(`getUserList`, `createUser` …)을 쓴다.
 
 ```ts
 // services/apiClient.ts
@@ -137,8 +139,16 @@ export const api = axios.create({
 })
 
 // features/user/services/userApi.ts
-export async function getUser(id: number, signal?: AbortSignal): Promise<UserResponse> {
-  const { data } = await api.get<ApiResponse<UserResponse>>(`/api/v1/users/${id}`, { signal })
+const USER_API_BASE = '/api/v1/users'
+
+export async function getUserDetail(
+  userId: number,
+  signal?: AbortSignal,
+): Promise<UserDetailResponse> {
+  const { data } = await api.get<ApiResponse<UserDetailResponse>>(
+    `${USER_API_BASE}/${userId}`,
+    { signal },
+  )
   if (!data.success || data.data == null) {
     throw new ApiError(data.code, data.message)
   }
@@ -182,3 +192,4 @@ export async function getUser(id: number, signal?: AbortSignal): Promise<UserRes
 - [ ] 제출 중복이 막혀 있다
 - [ ] 토큰, secret, 개인정보가 저장소와 콘솔에 없다
 - [ ] 타입 이름과 필드가 백엔드 DTO와 같다
+- [ ] `userApi` 함수명·URL·HTTP Method가 Controller와 같다 (`65-fe-be-naming-match`)

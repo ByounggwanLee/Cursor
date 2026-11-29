@@ -19,6 +19,7 @@
 | **Agent (에이전트)** | Cursor에서 요청을 받아 코드·문서를 조사·수정·실행하는 AI 조수. Rule·Skill·Hook의 제약을 받는다. |
 | **API (Application Programming Interface)** | 시스템이 외부(화면·다른 서비스)에 공개하는 호출 계약. 이 저장소에서는 주로 REST API를 말한다. |
 | **API Gateway** | 여러 백엔드 API 앞단에서 라우팅·인증·제한을 담당하는 진입점. |
+| **API ID** | FE·BE·OpenAPI에서 같은 API를 추적하기 위한 안정적 식별자. 예: `USER-001`. Naming Match 권장. |
 | **Attach (디버그 Attach)** | 이미 떠 있는 프로세스(예: `bootRun --debug-jvm`)에 디버거만 연결하는 방식. |
 
 ### B
@@ -77,6 +78,7 @@
 
 | 용어 | 설명 |
 | --- | --- |
+| **Fast-forward** | 원격 커밋이 로컬 이력 앞에만 있을 때 분기 없이 이력을 당기는 방식. `git pull --ff-only`가 아니면 동기화를 멈춘다. |
 | **Fat JAR / Executable JAR** | 의존성을 포함해 `java -jar`로 실행 가능한 Spring Boot JAR. |
 | **feature 브랜치** | 기능 개발용 브랜치. 예: `feature/123-user-signup`. |
 | **Feign** | Spring Cloud에서 HTTP 클라이언트를 인터페이스로 선언하는 방식. 외부 API 연동에 쓴다. |
@@ -153,6 +155,7 @@
 | 용어 | 설명 |
 | --- | --- |
 | **N+1** | 목록 조회 후 각 행마다 추가 쿼리가 나가 DB 부하가 커지는 문제. |
+| **Naming Match** | React API URL·함수·DTO와 Spring Boot Controller·Method·DTO·JSON 필드를 같은 이름으로 맞추는 규칙. Rule `65-fe-be-naming-match`. |
 | **nginx** | 리버스 프록시·정적 파일 서버. macOS/Linux 배포에서 자주 씀. |
 | **Node.js / npm** | JavaScript 런타임과 기본 패키지 매니저. React/Vite에 필요. |
 | **NVM / nvm-windows** | Node 버전을 여러 개 쓰는 도구(선택). |
@@ -180,7 +183,8 @@
 | **Prompt.md** | 사용자 요청과 결과물을 날짜별 표로 남기는 이력 파일. |
 | **Props** | React 컴포넌트에 부모에서 전달하는 입력 값. |
 | **Proxy (Vite proxy)** | 개발 중 `/api` 요청을 백엔드(예: `8080`)로 넘기는 설정. |
-| **Push** | 로컬 커밋을 원격 저장소로 올리는 것. `main` 직접 push는 Hook이 막을 수 있다. |
+| **Pull** | 원격 커밋을 로컬로 가져오는 것. 이 저장소의 로드 동기화는 `git pull --ff-only`만 쓴다. |
+| **Push** | 로컬 커밋을 원격 저장소로 올리는 것. 종료 동기화는 현재 추적 브랜치에 `git push`만 한다. `main`을 명령에 넣은 push는 Hook이 막을 수 있다. |
 | **pytest** | Python 대표 테스트 프레임워크. |
 | **Python** | Hook 스크립트·Python 앱에 쓰는 언어. Hook은 3.10+, 개발 권장 3.12+. |
 
@@ -286,6 +290,7 @@
 
 | 용어 | 설명 |
 | --- | --- |
+| **네이밍 매치** | → Naming Match. |
 | **네이티브 (Apple Silicon)** | `arm64`에서 돌아가는 실행 파일. Rosetta(`x86_64`)와 구분. |
 | **네트워크 프록시** | 회사망에서 외부(PyPI, npm, Gradle)로 나갈 때 IT가 지정하는 중계. |
 
@@ -297,6 +302,7 @@
 | **대안 텍스트 (alt)** | 이미지 설명이 안 보일 때 쓰는 텍스트. |
 | **대상 환경** | local / staging / production 등 배포가 향하는 곳. |
 | **동시성** | 여러 요청·스레드가 겹칠 때의 동작. Java Preview 동시성 문법은 승인 없이 쓰지 않음. |
+| **동기화 (Git)** | 원격 연결이 있을 때 프로젝트 로드에 `pull`, 종료에 `push`로 이력을 맞추는 절차. `00-common` §4.3, `90-git-delivery` §8. |
 | **디버깅** | → Debug. |
 | **의존성** | 프로젝트가 쓰는 외부 라이브러리. 추가는 승인 대상. |
 | **디렉터리 구조** | `backend/`, `frontend/`, `.cursor/` 등 폴더 배치. |
@@ -347,6 +353,7 @@
 | **소스 맵** | → Source Map. |
 | **스키마** | DB 구조(테이블·컬럼·제약). 변경은 승인 대상. |
 | **스니펫** | 에디터에서 짧은 약어로 코드를 삽입하는 조각. |
+| **실행명령어 / 실행내용** | Git 명령을 돌릴 때 보여주는 두 항목. 명령 원문과 그 결과를 한글로 적는다. `00-common` §4.4. |
 | **시크릿** | → secret. |
 
 ### ㅇ

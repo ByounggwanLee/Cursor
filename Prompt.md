@@ -37,6 +37,12 @@
 | 18:00 | 변경내용을 git에 push 해줘 | `origin/main` | Dictionary·§4.2 규칙 반영분 푸시 |
 | 18:02 | cursor사용시 개발자에게 유용한 Plug-in 설치메뉴얼을 만들어 줘 | `docs/02-03-CURSOR_PLUGINS.md` | Contents·Dictionary·설치 가이드 링크 |
 | 18:04 | git 에 push 해줘 | `origin/main` | 02-03 플러그인 매뉴얼 반영분 푸시 |
+| 18:22 | 프로젝트 종료/로드시 git 연결정보가 있으면 push/pull로 동기화하도록 rule에 등록 | `.cursor/rules/00-common.mdc`, `.cursor/rules/90-git-delivery.mdc`, `docs/Dictionary.md` | 커밋·강제 푸시 없음. 로드는 `pull --ff-only`, 종료는 앞선 커밋만 `push` |
+| 18:27 | git 명령 실행 때 실행명령어와 실행내용을 한글로 표시하도록 rule에 정의 | `.cursor/rules/00-common.mdc`, `.cursor/rules/90-git-delivery.mdc`, `docs/Dictionary.md` | §4.4, §9. 명령 원문은 유지하고 설명·결과는 한글 |
+| 18:28 | git push 해줘 | 없음 | 푸시할 커밋 없음. 규칙·Prompt·Dictionary 수정은 아직 커밋 전 |
+| 18:05 | react, springboot, python 개발에 필요한 프로그램 및 plug-in을 설치해줘 | Temurin JDK 21, Cursor 확장(React/Java/Python/공통), JAVA_HOME→21 | Node 22·Python 3.14 기설치. Lombok은 Open VSX에 없음 |
+| 17:05 | Naming Match방법.md 기반으로 FE API·BE Controller/DTO 규칙을 Rule에 반영 | `.cursor/rules/65-fe-be-naming-match.mdc`, `30-react`, `60-api`, `00-common`, `Dictionary.md` | ApiResponse·PageResponse는 60-api 유지 |
+| 17:10 | git push 처리 | `origin/main` | Naming Match Rule·연관 규칙 반영분 푸시 |
 
 ---
 
