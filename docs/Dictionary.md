@@ -18,14 +18,22 @@
 | **Actuator** | Spring Boot에서 헬스·메트릭 등 운영 정보를 HTTP로 노출하는 모듈. 예: `/actuator/health`. |
 | **Agent (에이전트)** | Cursor에서 요청을 받아 코드·문서를 조사·수정·실행하는 AI 조수. Rule·Skill·Hook의 제약을 받는다. |
 | **API (Application Programming Interface)** | 시스템이 외부(화면·다른 서비스)에 공개하는 호출 계약. 이 저장소에서는 주로 REST API를 말한다. |
+| **ApiErrorBody / error** | FE의 `AxError` 대응 타입. `hscode`, `code`, `message`, `details`, `timestamp`, `path`, `fieldErrors`. |
+| **ApiResponse** | API 기본 응답 JSON. `success`, `message`, `data`, `error`, `statusCode`, `statusText`, `timestamp`, `path`. Rule `60-api`. |
+| **AxError** | 실패 시 `error` 본문 클래스. `hscode`=상태 이름, `code`=`ErrorCode.code`. |
+| **AxResponse** | 응답 본문 조립. `statusCode`/`statusText` 포함. 실패는 `failure(...)`. |
+| **AxResponseEntity** | Controller 반환 타입. 성공 `ok`/`okPage`/`created`/`updated`/`deleted`, 실패 `error`/`notFound` 등 ErrorCode 팩토리. |
+| **CustomException** | `ErrorCode`를 담는 런타임 예외 상위. `BusinessException`·`ValidationException`의 부모. |
 | **API Gateway** | 여러 백엔드 API 앞단에서 라우팅·인증·제한을 담당하는 진입점. |
 | **API ID** | FE·BE·OpenAPI에서 같은 API를 추적하기 위한 안정적 식별자. 예: `USER-001`. Naming Match 권장. |
 | **Attach (디버그 Attach)** | 이미 떠 있는 프로세스(예: `bootRun --debug-jvm`)에 디버거만 연결하는 방식. |
+| **AuditorAware** | JPA Auditing에서 `created_by` / `updated_by`에 넣을 현재 사용자 식별자를 제공하는 빈. |
 
 ### B
 
 | 용어 | 설명 |
 | --- | --- |
+| **BaseEntity** | 모든 업무 엔티티가 상속하는 감사 공통 상위. `created_at`/`updated_at`/`created_by`/`updated_by`. Rule `50-database` §3. |
 | **Bean** | Spring이 생성·관리하는 객체. DI 컨테이너에 등록된다. |
 | **Black** | Python 코드 포맷터. 팀이 쓰면 Cursor에서 Format on Save에 연결한다. |
 | **Bookmarks** | 파일 안 특정 줄을 표시해 두고 빠르게 이동하는 확장. |
@@ -41,6 +49,7 @@
 | --- | --- |
 | **Call Stack** | 디버그 중 현재까지 호출된 메서드/함수 목록. |
 | **CI/CD** | Continuous Integration / Continuous Delivery(또는 Deployment). 빌드·테스트·배포를 자동화하는 파이프라인. |
+| **code_policy_guard** | 편집 후 Rule 금지 패턴을 **경고**하는 Hook. `System.out`, `dto.common`, 필드 `@Autowired`, prod/staging DevTools, Controller←Entity/Feign. deny가 아니다. |
 | **Commit (커밋)** | Git에 변경을 이력 단위로 저장하는 것. 이 저장소에서는 요청 전 에이전트가 임의 커밋하지 않는다. |
 | **CommonMark** | Markdown의 표준화된 명세. 많은 미리보기가 이를 따른다. |
 | **Contents.md** | `docs/` 문서의 2 Depth 목차 파일. |
@@ -56,7 +65,7 @@
 | --- | --- |
 | **Debugger / Debug** | 브레이크포인트·한 줄 실행으로 런타임 상태를 조사하는 것. |
 | **Deploy (배포)** | 빌드 산출물을 대상 환경에 올리고 실행 가능하게 만드는 것. 운영 배포는 승인이 필요하다. |
-| **DevTools (Spring)** | 개발 중 재시작·리로드를 돕는 Spring Boot 선택 의존성. 도입 시 승인. |
+| **DevTools (Spring)** | 개발 중 재시작·리로드용. `local` 전용. `prod`/`staging` 포함·활성화 금지. |
 | **DI (Dependency Injection)** | 객체가 의존하는 대상을 직접 생성하지 않고 외부(스프링)가 주입하는 방식. |
 | **Dictionary.md** | 본 용어집. |
 | **diff** | 변경 전후 차이를 보여주는 Git/리뷰 단위. |
@@ -69,6 +78,7 @@
 | --- | --- |
 | **EditorConfig** | `.editorconfig`로 들여쓰기·문자셋·개행을 에디터 간에 맞추는 설정/확장. |
 | **Entity** | DB 테이블과 매핑되는 도메인/영속 객체(JPA 등). |
+| **ErrorCode** | 업무 오류 enum. `HttpStatus`·`code`(U/C/A/E/S***)·`message`. Rule `60-api` §4.1. |
 | **Error Lens** | 진단(오류·경고)을 코드 줄 옆에 인라인으로 보여주는 Cursor 확장. |
 | **ESLint** | JavaScript/TypeScript 코드 품질·스타일 검사 도구. |
 | **Extension / Plugin (확장·플러그인)** | Cursor(또는 브라우저)에 기능을 더하는 부가 모듈. |
@@ -80,6 +90,7 @@
 | --- | --- |
 | **Fast-forward** | 원격 커밋이 로컬 이력 앞에만 있을 때 분기 없이 이력을 당기는 방식. `git pull --ff-only`가 아니면 동기화를 멈춘다. |
 | **Fat JAR / Executable JAR** | 의존성을 포함해 `java -jar`로 실행 가능한 Spring Boot JAR. |
+| **fieldErrors** | 검증 실패 시 필드별 오류 목록. `field`, `rejectedValue`, `message`. |
 | **feature 브랜치** | 기능 개발용 브랜치. 예: `feature/123-user-signup`. |
 | **Feign** | Spring Cloud에서 HTTP 클라이언트를 인터페이스로 선언하는 방식. 외부 API 연동에 쓴다. |
 | **fetch** | 브라우저·프론트에서 HTTP 요청을 보내는 Web API. |
@@ -101,6 +112,7 @@
 | 용어 | 설명 |
 | --- | --- |
 | **HMR (Hot Module Replacement)** | Vite 개발 서버에서 저장 시 페이지 전체를 새로고침하지 않고 모듈만 교체하는 기능. |
+| **hscode** | `AxError`의 HTTP 상태 **이름**(`status.name()`). 예: `NOT_FOUND`. 숫자 `"404"`를 쓰지 않는다. |
 | **Hook (훅)** | (1) Cursor: 에이전트 명령·파일 접근 전후를 가로채 허용/차단하는 스크립트(`.cursor/hooks`). (2) React: `useState` 같은 함수형 상태·부수효과 API. 문맥으로 구분한다. |
 | **Homebrew (`brew`)** | macOS 패키지 관리자. |
 | **hotfix 브랜치** | 운영 긴급 수정용 브랜치. `main`에서 분기한다. |
@@ -118,6 +130,7 @@
 
 | 용어 | 설명 |
 | --- | --- |
+| **JaCoCo** | Java 테스트 커버리지 도구. 라인 커버리지 목표 80%. Rule `80-testing-quality`. |
 | **JAR** | Java 아카이브. Boot는 실행 가능 JAR를 배포 단위로 쓴다. |
 | **Java 21** | 이 저장소 백엔드 기준 LTS JDK 버전. |
 | **JDK** | Java Development Kit. 컴파일·실행에 필요. |
@@ -143,7 +156,7 @@
 | --- | --- |
 | **main / master** | 기본 보호 브랜치. 직접 push 대신 PR로 병합하는 것이 표준. |
 | **Mapper (MyBatis)** | SQL과 Java 메서드를 연결하는 MyBatis 구성 요소. |
-| **MapStruct** | Java Bean(DTO↔Entity 등) 매핑 코드를 생성하는 라이브러리. |
+| **MapStruct** | DTO↔Entity 변환 기본 수단. `mapper/{domain}`에 둔다. Rule `20-springboot`. |
 | **Markdown** | 이 저장소 문서·표준 작성에 쓰는 경량 마크업. |
 | **mdc** | Cursor Rule 파일 확장자(`.mdc`). Markdown + frontmatter. |
 | **Mermaid** | Markdown 코드 블록 안에서 다이어그램을 그리는 DSL. |
@@ -173,6 +186,7 @@
 | 용어 | 설명 |
 | --- | --- |
 | **package.json** | Node 프로젝트 메타·스크립트·의존성 정의. |
+| **PageResponse** | 목록 `data` 페이징 스키마. `content`, `pageable`, `totalElements`, `totalPages`, `first`, `last`, `hasNext`, `hasPrevious`. Rule `60-api` §5. |
 | **PATH** | OS가 실행 파일을 찾는 디렉터리 목록. |
 | **pip** | Python 패키지 설치 도구. `python -m pip` 권장. |
 | **Pylance** | Cursor/VS Code의 Python 언어 서비스 확장. |
@@ -208,7 +222,8 @@
 | **SAST** | Static Application Security Testing. 소스 정적 보안 분석. |
 | **SCA** | Software Composition Analysis. 오픈소스 의존성 취약점·라이선스 검사. |
 | **secret / 시크릿** | 비밀번호, API 키, 토큰 등. Git·Prompt·로그에 남기지 않는다. |
-| **secret_guard** | 시크릿 파일 접근을 통제하는 Hook 스크립트. |
+| **secret_guard** | 시크릿 파일 접근을 통제하는 Hook 스크립트. `application-prod`/`staging` 포함. |
+| **session_policy** | `sessionStart`에서 코딩 우선순위(보안·AxResponseEntity·로깅 등)를 주입하는 Hook. |
 | **serve** | Node로 정적 파일을 간단히 서빙하는 CLI. SPA는 `-s` 폴백. |
 | **Service** | Spring에서 업무 규칙·트랜잭션을 두는 계층. |
 | **shell_guard** | 위험 셸 명령을 deny/ask 하는 Hook 스크립트. |

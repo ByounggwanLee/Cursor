@@ -19,7 +19,7 @@ alwaysApply: false
 | API URL | `userApi`의 경로 상수·호출 URL | `@RequestMapping` / `@GetMapping` 등 |
 | 호출 기능명 | API Function (`getUserList`) | Controller·Service Method (`getUserList`) |
 | Request | `features/*/types` Request 타입 | `*Request` DTO |
-| Response | `features/*/types` Response 타입 | `*Response` DTO (`60-api`의 `ApiResponse`로 감쌈) |
+| Response | `features/*/types` Response 타입 | `*Response` DTO (`60-api` `AxResponseEntity` → `ApiResponse` 본문으로 감쌈) |
 
 호출 사슬(이름은 같은 업무 동사·명사):
 
@@ -84,8 +84,8 @@ UserList.tsx
 - Request와 Response를 한 타입으로 섞지 않는다. 생성·수정·목록 조회는 DTO를 나눈다.
 - React 객체 필드명과 Java DTO 필드명은 **동일 camelCase**다. Jackson 기본 설정으로 맞춘다. `@JsonProperty`로 다른 이름을 만들지 않는다(불가피하면 승인).
 - 프론트 TypeScript interface/type 이름은 백엔드 DTO와 같다.
-- 성공 응답 본문 래퍼는 `60-api`의 `ApiResponse<T>`다. `userApi`는 `data`를 꺼내 반환하거나 호출부가 `ApiResponse`를 해석한다. Naming Match 대상 스키마는 **`data` 안의 업무 DTO**다.
-- 목록 페이징 메타는 `60-api`의 `PageResponse`를 쓴다. FE 타입도 같은 필드명(`content`, `page`, `size`, `totalElements`, …)을 쓴다.
+- 성공 응답 본문 래퍼는 `60-api`의 `ApiResponse<T>`다(`success`·`message`·`data`·`error`·`statusCode`·`statusText`·`timestamp`·`path`). Controller는 `AxResponseEntity`. `userApi`는 `data`를 꺼내 반환한다. Naming Match 대상은 **`data` 안의 업무 DTO·PageResponse**다.
+- 목록 페이징은 `60-api` §5 스키마다. FE도 `content`, `pageable`, `totalElements`, `totalPages`, `first`, `last`, `hasNext`, `hasPrevious`를 쓴다.
 
 ```ts
 // features/user/types/UserListRequest.ts  (이름·필드 = BE)
@@ -101,7 +101,9 @@ const USER_API_BASE = '/api/v1/users'
 
 export async function getUserList(params: UserListRequest): Promise<PageResponse<UserResponse>> {
   const { data } = await api.get<ApiResponse<PageResponse<UserResponse>>>(USER_API_BASE, { params })
-  if (!data.success || data.data == null) throw new ApiError(data.code, data.message)
+  if (!data.success || data.data == null) {
+    throw new ApiError(data.error?.code ?? 'UNKNOWN', data.error?.message ?? data.message, data.error)
+  }
   return data.data
 }
 ```
@@ -114,20 +116,21 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    public ApiResponse<PageResponse<UserResponse>> getUserList(@ModelAttribute UserListRequest request) {
-        return ApiResponse.ok(userService.getUserList(request));
+    public AxResponseEntity<PageResponse<UserResponse>> getUserList(
+            @PageableDefault(size = 20) Pageable pageable) {
+        PageResponse<UserResponse> page = userService.getUserList(pageable);
+        return AxResponseEntity.okPage(page, "사용자 목록을 성공적으로 조회했습니다.");
     }
 
     @GetMapping("/{userId}")
-    public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long userId) {
-        return ApiResponse.ok(userService.getUserDetail(userId));
+    public AxResponseEntity<UserDetailResponse> getUserDetail(@PathVariable Long userId) {
+        return AxResponseEntity.ok(userService.getUserDetail(userId), "사용자 정보를 성공적으로 조회했습니다.");
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UserCreateResponse>> createUser(
+    public AxResponseEntity<UserCreateResponse> createUser(
             @Valid @RequestBody UserCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(userService.createUser(request)));
+        return AxResponseEntity.created(userService.createUser(request), "사용자가 성공적으로 생성되었습니다.");
     }
 }
 ```

@@ -35,6 +35,9 @@ ASK_RULES = [
     (r"\bnpm\s+(install|i|add)\s+(?!-)[^\s]", "npm 의존성 추가"),
     (r"\b(npm\s+(install|i)\s+-g|yarn\s+add|pnpm\s+add)\b", "패키지 추가"),
     (r"\b(printenv|get-childitem\s+env:|gci\s+env:|dir\s+env:)", "환경 변수 전체 출력"),
+    (r"\bgradlew?\b.*\b(publish|bootBuildImage)\b", "배포 산출물 게시"),
+    (r"\bdocker(\s+-compose|\s+compose)\s+(up|down)\b", "Docker Compose 기동/중지"),
+    (r"\bdocker-compose\s+(up|down)\b", "Docker Compose 기동/중지"),
 ]
 
 

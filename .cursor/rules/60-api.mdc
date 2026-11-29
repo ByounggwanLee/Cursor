@@ -44,6 +44,54 @@ React API Function·DTO 이름과의 일치는 `65-fe-be-naming-match`를 따른
 - 본문은 `@Valid @RequestBody`, 경로는 `@PathVariable`, 검색 조건은 `@ModelAttribute` 또는 `@RequestParam`이다.
 - Entity를 받거나 반환하지 않는다. Request DTO와 Response DTO만 쓴다.
 - `HttpServletRequest`를 Service로 넘기지 않는다.
+- Controller 반환 타입은 **`AxResponseEntity<T>`** 다. 본문 JSON은 §3 `ApiResponse` 스키마다. `ResponseEntity`를 직접 조립하지 않는다.
+
+### 2.1 `AxResponseEntity` 표준 메서드 (ErrorCode 지원)
+
+Controller 성공 응답은 아래 팩토리만 쓴다. 실패는 기본적으로 `BusinessException(ErrorCode)` → `GlobalExceptionHandler`가 같은 팩토리로 조립한다. Controller에서 직접 실패를 반환할 때도 **ErrorCode 오버로드를 권장**한다.
+
+#### 성공 (권장)
+
+| 메서드 | HTTP | 용도 |
+| --- | --- | --- |
+| `AxResponseEntity.ok(data, message)` | 200 | 단건·일반 조회/수정 |
+| `AxResponseEntity.okPage(pageResponse, message)` | 200 | 페이징 목록(`PageResponse` 또는 `Page`→§5 변환) |
+| `AxResponseEntity.created(data, message)` | 201 | 생성 |
+| `AxResponseEntity.updated(data, message)` | 200 | 수정 |
+| `AxResponseEntity.deleted(message)` | 200 | 삭제(`data` null) |
+
+#### 실패 — ErrorCode (권장)
+
+| 메서드 | HTTP | 용도 |
+| --- | --- | --- |
+| `AxResponseEntity.error(errorCode)` | ErrorCode.status | ErrorCode의 status·code·message 사용 |
+| `AxResponseEntity.error(errorCode, customMessage)` | ErrorCode.status | ErrorCode + 메시지 덮어쓰기 |
+| `AxResponseEntity.notFound(errorCode)` | 404 | 리소스 없음 |
+| `AxResponseEntity.badRequest(errorCode)` | 400 | 잘못된 요청·검증 |
+| `AxResponseEntity.unauthorized(errorCode)` | 401 | 인증 실패 |
+| `AxResponseEntity.forbidden(errorCode)` | 403 | 권한 부족 |
+| `AxResponseEntity.conflict(errorCode)` | 409 | 충돌·중복 |
+| `AxResponseEntity.internalServerError(errorCode)` | 500 | 서버 오류 |
+
+#### 실패 — 메시지 + 구체 코드
+
+| 메서드 | HTTP |
+| --- | --- |
+| `AxResponseEntity.notFound(message, "U001")` | 404 |
+| `AxResponseEntity.badRequest(message, "C002")` | 400 |
+
+#### 실패 — 메시지만 (하위 호환, 신규 코드 비권장)
+
+| 메서드 | HTTP | hscode |
+| --- | --- | --- |
+| `AxResponseEntity.badRequest(message)` | 400 | `BAD_REQUEST` |
+| `AxResponseEntity.unauthorized(message)` | 401 | `UNAUTHORIZED` |
+| `AxResponseEntity.forbidden(message)` | 403 | `FORBIDDEN` |
+| `AxResponseEntity.notFound(message)` | 404 | `NOT_FOUND` |
+| `AxResponseEntity.conflict(message)` | 409 | `CONFLICT` |
+| `AxResponseEntity.internalServerError(message)` | 500 | `INTERNAL_SERVER_ERROR` |
+
+메시지만 쓰는 오버로드는 `error.code`가 비거나 공통 기본값이 될 수 있다. 신규 API는 ErrorCode 또는 `(message, code)`를 쓴다.
 
 ```java
 @RestController
@@ -53,117 +101,391 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping("/{userId}")
-    public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long userId) {
-        return ApiResponse.ok(userService.getUserDetail(userId));
+    public AxResponseEntity<UserDetailResponse> getUserDetail(@PathVariable Long userId) {
+        UserDetailResponse user = userService.getUserDetail(userId);
+        return AxResponseEntity.ok(user, "사용자 정보를 성공적으로 조회했습니다.");
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<UserResponse>> getUserList(
-            @ModelAttribute UserListRequest request) {
-        return ApiResponse.ok(userService.getUserList(request));
+    public AxResponseEntity<PageResponse<UserResponse>> getUserList(
+            @PageableDefault(size = 20) Pageable pageable) {
+        PageResponse<UserResponse> page = userService.getUserList(pageable);
+        return AxResponseEntity.okPage(page, "사용자 목록을 성공적으로 조회했습니다.");
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UserCreateResponse>> createUser(
+    public AxResponseEntity<UserCreateResponse> createUser(
             @Valid @RequestBody UserCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(userService.createUser(request)));
+        UserCreateResponse user = userService.createUser(request);
+        return AxResponseEntity.created(user, "사용자가 성공적으로 생성되었습니다.");
+    }
+
+    @PutMapping("/{userId}")
+    public AxResponseEntity<UserDetailResponse> updateUser(
+            @PathVariable Long userId,
+            @Valid @RequestBody UserUpdateRequest request) {
+        UserDetailResponse user = userService.updateUser(userId, request);
+        return AxResponseEntity.updated(user, "사용자 정보가 성공적으로 수정되었습니다.");
+    }
+
+    @DeleteMapping("/{userId}")
+    public AxResponseEntity<Void> deleteUser(@PathVariable Long userId) {
+        userService.deleteUser(userId);
+        return AxResponseEntity.deleted("사용자가 성공적으로 삭제되었습니다.");
     }
 }
 ```
 
-Controller·Service 메서드 이름은 React `userApi` 함수와 같다 (`getUserList`, `getUserDetail`, `createUser`).
+- `okPage` 인자는 `PageResponse`를 우선한다. `Page`를 받으면 §5 스키마로 변환한다.
+- 삭제 기본은 **200 + 본문**(`deleted`). 바디 없는 204는 승인 후에만 쓴다.
+- Controller·Service 메서드 이름은 React `userApi`와 같다 (`65-fe-be-naming-match`).
 
-## 3. 공통 응답
+## 3. 공통 응답 (기본 응답 구조 표준)
 
 **왜**: 응답 형식이 API마다 다르면 프론트가 API마다 해석 코드를 따로 만든다.
 
-모든 API는 `ApiResponse<T>` 하나로 감싼다. 성공과 실패의 최상위 필드가 같다.
+모든 API 본문은 아래 스키마다. `AxResponseEntity`와 `GlobalExceptionHandler`만 이 JSON을 만든다.
 
-| 필드 | 타입 | 의미 |
+### 3.1 응답 필드
+
+| 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `success` | boolean | ✅ | 요청 성공 여부 |
+| `message` | string | ✅ | 응답 메시지(한글, 다국화 키 해석 결과) |
+| `data` | any | ❌ | 응답 데이터. 성공 시 채운다. 실패·삭제 성공 시 `null` 가능 |
+| `error` | object | ❌ | 에러 정보(`AxError`). 실패 시에만 채운다. 성공 시 `null` |
+| `statusCode` | number | ✅ | HTTP 상태 숫자. 예: `200`, `404` |
+| `statusText` | string | ✅ | HTTP 상태 문구. 예: `OK`, `NOT_FOUND` |
+| `timestamp` | string | ✅ | 응답 생성 시간 (ISO-8601). 예: `2025-08-08T04:01:33Z` |
+| `path` | string | ✅ | 요청 경로. 예: `/api/v1/users` |
+
+최상위에 `code`나 `errors` 배열을 두지 않는다. `statusCode`/`statusText`는 `AxResponse`가 채우고, `AxResponseEntity`가 HTTP 상태와 맞춘다.
+
+### 3.2 `error` 객체 — `AxError`
+
+JSON `error` 필드의 타입은 **`AxError`** 다.
+
+```java
+public class AxError {
+    private String hscode;                    // HTTP 상태 이름. 예: "NOT_FOUND"
+    private String code;                      // ErrorCode.code. 예: "U001"
+    private String message;                   // 에러 메시지
+    private String details;                   // 상세. 없으면 ""
+    private String timestamp;                 // ISO-8601
+    private String path;                      // 요청 경로
+    private List<FieldError> fieldErrors;     // 검증 오류. 없으면 []
+}
+```
+
+| 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `hscode` | string | ✅ | HTTP 상태 **이름**. 예: `NOT_FOUND`, `BAD_REQUEST` |
+| `code` | string | ✅ | `ErrorCode`의 구체 코드. 예: `U001`, `C002` |
+| `message` | string | ✅ | 오류 한글 메시지 |
+| `details` | string | ❌ | 추가 설명. 없으면 `""` |
+| `timestamp` | string | ✅ | 오류 시각 (ISO-8601) |
+| `path` | string | ✅ | 오류가 난 요청 경로 |
+| `fieldErrors` | array | ❌ | 필드 검증 오류. 없으면 `[]` |
+
+본문 조립은 `AxResponse.failure(message, hscode, code, statusCode, statusText)` → `AxResponseEntity`가 HTTP 상태와 함께 반환한다. Handler·팩토리 밖에서 임의 JSON을 만들지 않는다.
+
+### 3.3 `fieldErrors[]` (`AxError.FieldError`)
+
+| 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `success` | boolean | 처리 성공 여부 |
-| `code` | string | 업무 결과 코드. 성공은 `SUCCESS` |
-| `message` | string | 사용자에게 보여 줄 한글 메시지 |
-| `data` | object, null | 결과. 실패 시 null |
-| `errors` | array | 검증 실패 필드 목록. 그 외에는 빈 배열 |
+| `field` | string | 필드명 (camelCase) |
+| `rejectedValue` | any \| null | 거절된 입력. 민감 값은 null/빈 문자열 |
+| `message` | string | 필드 오류 한글 메시지 |
+### 3.4 성공 응답 예
 
 ```json
 {
   "success": true,
-  "code": "SUCCESS",
-  "message": "정상 처리되었습니다.",
+  "message": "사용자 정보를 성공적으로 조회했습니다.",
   "data": { "userId": 1, "userName": "홍길동", "email": "hong@example.com" },
-  "errors": []
+  "error": null,
+  "statusCode": 200,
+  "statusText": "OK",
+  "timestamp": "2025-08-08T04:01:33Z",
+  "path": "/api/v1/users/1"
 }
 ```
 
-```json
-{
-  "success": false,
-  "code": "USER_NOT_FOUND",
-  "message": "사용자 정보를 찾을 수 없습니다.",
-  "data": null,
-  "errors": []
-}
+### 3.5 메시지 다국화
+
+메시지 키는 아래 구조를 쓴다. 기본 로케일은 한국어(`messages.properties`), 영어는 `messages_en.properties`다.
+
+```text
+{domain}.{action}.{result}       # user.create.success
+{domain}.validation.{field}      # user.validation.email
+error.{errorType}.{specific}     # error.user.notFound
 ```
 
-## 4. 오류 코드와 HTTP 상태
+- Controller·Service에 하드코딩 한글을 늘리지 않고, 메시지 소스 또는 `ErrorCode.message`를 쓴다.
+- API 응답 `message`는 해석된 문자열이다. 키 문자열을 그대로 내려보내지 않는다.
 
-`code`는 업무 의미, HTTP 상태는 전송 의미다. 둘을 따로 정하고 섞지 않는다.
+## 4. 에러 응답 표준
 
-| 상황 | HTTP | code 예 |
+`AxError.hscode`는 HTTP 상태 **이름**, `AxError.code`는 `ErrorCode.code`다. 숫자 상태와 `hscode`·`code`를 한 필드에 섞지 않는다.
+
+### 4.1 `ErrorCode` 표준 정의
+
+`ErrorCode`는 **한 enum**에서 `HttpStatus`·`code`·`message`를 묶는다. 상수 이름은 영문 의미, JSON `code`는 짧은 코드다.
+
+| 구간 | 범위 | 용도 |
 | --- | --- | --- |
-| 형식 검증 실패 | 400 | `VALIDATION_FAILED` |
-| 잘못된 요청 값 | 400 | `INVALID_INPUT_VALUE` |
-| 인증 없음, 토큰 만료 | 401 | `AUTHENTICATION_FAILED`, `TOKEN_EXPIRED` |
-| 권한 부족 | 403 | `ACCESS_DENIED` |
-| 대상 없음 | 404 | `USER_NOT_FOUND` |
-| 중복, 상태 충돌 | 409 | `USER_ALREADY_EXISTS` |
-| 외부 시스템 오류 | 502 | `EXTERNAL_SERVICE_ERROR` |
-| 예상하지 못한 오류 | 500 | `INTERNAL_SERVER_ERROR` |
+| 사용자 | `U001`~`U099` | 사용자 도메인 |
+| 샘플 | `S001`~`S099` | 샘플(또는 도메인 예시) |
+| 공통 | `C001`~`C099` | 입력·검증·일반 리소스 |
+| 인증/인가 | `A001`~`A099` | 인증·토큰·권한 |
+| 서버 | `E001`~`E099` | 내부·외부 서비스 오류 |
 
-- 코드 이름은 `도메인_상황` 형식의 UPPER_SNAKE_CASE다.
-- 코드는 `ErrorCode` enum 한 곳에서 관리한다. 같은 의미의 코드를 두 개 만들지 않는다.
-- 오류 변환은 `GlobalExceptionHandler` 한 곳에서 한다. Controller에서 try-catch로 응답을 만들지 않는다.
-- 500 응답의 메시지는 고정 문구다. 내부 예외 메시지와 스택을 내보내지 않는다.
+```java
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+    // 사용자 (U001~U099)
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "U001", "사용자를 찾을 수 없습니다"),
+    USER_ALREADY_EXISTS(HttpStatus.CONFLICT, "U002", "이미 존재하는 사용자입니다"),
+    USER_INACTIVE(HttpStatus.FORBIDDEN, "U003", "비활성화된 사용자입니다"),
 
-## 5. 검증 오류
+    // 샘플 (S001~S099)
+    SAMPLE_NOT_FOUND(HttpStatus.NOT_FOUND, "S001", "샘플을 찾을 수 없습니다"),
+    SAMPLE_ALREADY_EXISTS(HttpStatus.CONFLICT, "S002", "이미 존재하는 샘플입니다"),
 
-검증 실패는 어떤 입력이 왜 틀렸는지 화면이 바로 보여 줄 수 있게 내려 준다.
+    // 공통 (C001~C099)
+    INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "C001", "잘못된 입력값입니다"),
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "C002", "입력값 검증에 실패했습니다"),
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "C003", "요청한 리소스를 찾을 수 없습니다"),
+
+    // 인증/인가 (A001~A099)
+    AUTHENTICATION_FAILED(HttpStatus.UNAUTHORIZED, "A001", "인증에 실패했습니다"),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "A002", "접근 권한이 없습니다"),
+    TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "A003", "토큰이 만료되었습니다"),
+
+    // 서버 (E001~E099)
+    INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "E001", "서버 내부 오류가 발생했습니다"),
+    EXTERNAL_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "E002", "외부 서비스 오류가 발생했습니다");
+
+    private final HttpStatus status;
+    private final String code;
+    private final String message;
+}
+```
+
+- 새 코드는 구간 안에서만 추가한다. `S***`를 서버 오류에 쓰지 않는다(서버는 `E***`).
+- `hscode`는 `status.name()`(예: `NOT_FOUND`)으로 채운다.
+- 업무 실패는 `throw new BusinessException(ErrorCode.USER_NOT_FOUND)` → Handler가 `AxResponseEntity.notFound(errorCode)` 등으로 변환한다.
+- 500의 `details`에는 스택·내부 예외를 넣지 않는다.
+
+### 4.2 HTTP 상태 · hscode · code 매핑
+
+#### 성공 (2xx)
+
+| HTTP | 의미 | 사용 |
+| --- | --- | --- |
+| 200 | OK | 조회, 수정, 삭제(본문 있음) |
+| 201 | Created | 생성 |
+| 204 | No Content | 삭제·본문 없음(예외, 승인 후) |
+
+#### 클라이언트 오류 (4xx)
+
+| HTTP | hscode | code 예 | ErrorCode 예 |
+| --- | --- | --- | --- |
+| 400 | `BAD_REQUEST` | `C001`, `C002` | `INVALID_INPUT_VALUE`, `VALIDATION_FAILED` |
+| 401 | `UNAUTHORIZED` | `A001`, `A003` | `AUTHENTICATION_FAILED`, `TOKEN_EXPIRED` |
+| 403 | `FORBIDDEN` | `A002`, `U003` | `ACCESS_DENIED`, `USER_INACTIVE` |
+| 404 | `NOT_FOUND` | `U001`, `C003` | `USER_NOT_FOUND`, `RESOURCE_NOT_FOUND` |
+| 409 | `CONFLICT` | `U002` | `USER_ALREADY_EXISTS` |
+| 429 | `TOO_MANY_REQUESTS` | (구간 추가 시) | 승인 후 정의 |
+
+#### 서버 오류 (5xx)
+
+| HTTP | hscode | code 예 | ErrorCode 예 |
+| --- | --- | --- | --- |
+| 500 | `INTERNAL_SERVER_ERROR` | `E001` | `INTERNAL_SERVER_ERROR` |
+| 502 | `BAD_GATEWAY` | `E002` | `EXTERNAL_SERVICE_ERROR` |
+| 503 | `SERVICE_UNAVAILABLE` | (구간 추가 시) | 승인 후 정의 |
+
+### 4.3 리소스 없음 (404)
 
 ```json
 {
   "success": false,
-  "code": "VALIDATION_FAILED",
-  "message": "입력값을 확인해 주세요.",
+  "message": "사용자를 찾을 수 없습니다",
   "data": null,
-  "errors": [
-    { "field": "email", "rejectedValue": "abc", "reason": "올바른 이메일 형식이 아닙니다." }
-  ]
+  "error": {
+    "hscode": "NOT_FOUND",
+    "code": "U001",
+    "message": "사용자를 찾을 수 없습니다",
+    "details": "ID 999에 해당하는 사용자가 존재하지 않습니다",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/users/999",
+    "fieldErrors": []
+  },
+  "statusCode": 404,
+  "statusText": "NOT_FOUND",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/users/999"
 }
 ```
 
-비밀번호 같은 민감 필드는 `rejectedValue`를 비운다.
-
-## 6. 페이징
-
-- 목록은 항상 페이징한다. 기본 `size`는 20, 최대 100이다.
-- 페이지 번호는 0부터 시작한다.
-- `Page`를 그대로 반환하지 않는다. 필요한 필드만 가진 `PageResponse`로 바꾼다.
+### 4.4 유효성 검증 실패 (400)
 
 ```json
 {
-  "content": [ { "userId": 1, "userName": "홍길동" } ],
-  "page": 0,
-  "size": 20,
-  "totalElements": 153,
-  "totalPages": 8,
-  "hasNext": true
+  "success": false,
+  "message": "입력값 검증에 실패했습니다",
+  "data": null,
+  "error": {
+    "hscode": "BAD_REQUEST",
+    "code": "C002",
+    "message": "입력값 검증에 실패했습니다",
+    "details": "필수 필드가 누락되었거나 형식이 올바르지 않습니다",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/users",
+    "fieldErrors": [
+      { "field": "name", "rejectedValue": "", "message": "이름은 필수입니다" },
+      { "field": "email", "rejectedValue": "invalid-email", "message": "올바른 이메일 형식이 아닙니다" },
+      { "field": "age", "rejectedValue": -1, "message": "나이는 0 이상이어야 합니다" }
+    ]
+  },
+  "statusCode": 400,
+  "statusText": "BAD_REQUEST",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/users"
 }
 ```
 
-## 7. 하위 호환
+### 4.5 인증 실패 (401)
+
+```json
+{
+  "success": false,
+  "message": "인증에 실패했습니다",
+  "data": null,
+  "error": {
+    "hscode": "UNAUTHORIZED",
+    "code": "A001",
+    "message": "인증에 실패했습니다",
+    "details": "JWT 토큰이 만료되었거나 올바르지 않습니다",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/users/profile",
+    "fieldErrors": []
+  },
+  "statusCode": 401,
+  "statusText": "UNAUTHORIZED",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/users/profile"
+}
+```
+
+### 4.6 권한 부족 (403)
+
+```json
+{
+  "success": false,
+  "message": "접근 권한이 없습니다",
+  "data": null,
+  "error": {
+    "hscode": "FORBIDDEN",
+    "code": "A002",
+    "message": "접근 권한이 없습니다",
+    "details": "ADMIN 권한이 필요합니다",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/admin/users",
+    "fieldErrors": []
+  },
+  "statusCode": 403,
+  "statusText": "FORBIDDEN",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/admin/users"
+}
+```
+
+### 4.7 비즈니스 로직 오류 (409)
+
+```json
+{
+  "success": false,
+  "message": "이미 존재하는 사용자입니다",
+  "data": null,
+  "error": {
+    "hscode": "CONFLICT",
+    "code": "U002",
+    "message": "이미 존재하는 사용자입니다",
+    "details": "hong@example.com은 이미 다른 사용자가 사용 중입니다",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/users",
+    "fieldErrors": []
+  },
+  "statusCode": 409,
+  "statusText": "CONFLICT",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/users"
+}
+```
+
+### 4.8 서버 내부 오류 (500)
+
+```json
+{
+  "success": false,
+  "message": "서버 내부 오류가 발생했습니다",
+  "data": null,
+  "error": {
+    "hscode": "INTERNAL_SERVER_ERROR",
+    "code": "E001",
+    "message": "서버 내부 오류가 발생했습니다",
+    "details": "시스템 관리자에게 문의하세요",
+    "timestamp": "2025-08-15T08:07:48Z",
+    "path": "/api/v1/users",
+    "fieldErrors": []
+  },
+  "statusCode": 500,
+  "statusText": "INTERNAL_SERVER_ERROR",
+  "timestamp": "2025-08-15T08:07:48Z",
+  "path": "/api/v1/users"
+}
+```
+
+## 5. 페이징 응답
+
+- 목록은 항상 페이징한다. 기본 `size` 20, 최대 100. 페이지 번호는 **0부터**.
+- `AxResponseEntity.okPage`가 `Page` → 아래 `data` 형태로 넣는다. `Page` 객체를 그대로 직렬화하지 않는다.
+
+```json
+{
+  "success": true,
+  "message": "사용자 목록 조회 성공",
+  "data": {
+    "content": [
+      { "userId": 1, "userName": "홍길동", "email": "hong@example.com" },
+      { "userId": 2, "userName": "김철수", "email": "kim@example.com" }
+    ],
+    "pageable": {
+      "page": 0,
+      "size": 20,
+      "sort": "createdAt,desc"
+    },
+    "totalElements": 100,
+    "totalPages": 5,
+    "first": true,
+    "last": false,
+    "hasNext": true,
+    "hasPrevious": false
+  },
+  "error": null,
+  "statusCode": 200,
+  "statusText": "OK",
+  "timestamp": "2025-08-08T04:01:33Z",
+  "path": "/api/v1/users"
+}
+```
+
+FE 타입(`PageResponse`, `ApiResponse`의 `statusCode`/`statusText`)도 위와 같게 맞춘다 (`65-fe-be-naming-match`, `30-react`).
+
+## 6. 하위 호환
 
 **왜**: 배포 순서가 서버 먼저, 화면 나중일 수 있다. 그 사이에도 기존 화면은 동작해야 한다.
 
@@ -177,7 +499,7 @@ Controller·Service 메서드 이름은 React `userApi` 함수와 같다 (`getUs
 
 기존 필드를 바꿀 때는 새 필드 추가 → 클라이언트 전환 → 기존 필드 `@Deprecated` 표시 → 제거 순서로 진행한다.
 
-## 8. OpenAPI
+## 7. OpenAPI
 
 - SpringDoc으로 문서를 생성한다. 문서는 구현과 함께 같은 PR에서 바꾼다.
 - 각 API에 요약, 설명, 파라미터 필수 여부, 성공 스키마, 오류 상태 코드, 인증 필요 여부를 적는다.
@@ -187,20 +509,22 @@ Controller·Service 메서드 이름은 React `userApi` 함수와 같다 (`getUs
 @Operation(summary = "사용자 단건 조회", description = "ID로 사용자를 조회한다.")
 @ApiResponses({
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "U001 / NOT_FOUND")
 })
 @GetMapping("/{userId}")
-public ApiResponse<UserDetailResponse> getUserDetail(@PathVariable Long userId) { ... }
+public AxResponseEntity<UserDetailResponse> getUserDetail(@PathVariable Long userId) { ... }
 ```
 
 ## 리뷰 체크리스트
 
 - [ ] 경로가 `/api/v1` + 복수 명사이고 동사가 없다
-- [ ] 메서드와 HTTP 상태가 표와 맞다
-- [ ] 응답이 `ApiResponse`로 감싸져 있고 Entity가 없다
-- [ ] 오류 코드가 `ErrorCode`에 있고 중복이 없다
-- [ ] 검증 실패에 `errors`가 채워진다
-- [ ] 목록이 `PageResponse`로 나가고 최대 `size`가 있다
+- [ ] 성공은 `ok`/`okPage`/`created`/`updated`/`deleted`를 쓴다
+- [ ] 실패는 `ErrorCode` 팩토리(또는 Handler)를 쓰고, 메시지만 오버로드는 신규에 쓰지 않는다
+- [ ] 본문에 `success`·`message`·`data`·`error`·`statusCode`·`statusText`·`timestamp`·`path`가 있다
+- [ ] 성공 시 `error`는 null, 실패 시 `data`는 null이다
+- [ ] `error.hscode`=`status.name()`, `error.code`=`ErrorCode.code`(U/C/A/E/S 구간)
+- [ ] 검증 실패는 `C002` + `error.fieldErrors`
+- [ ] 목록 `data`가 §5 페이징 스키마(`content`, `pageable`, `totalElements` …)다
 - [ ] 기존 필드를 삭제하거나 이름을 바꾸지 않았다
 - [ ] OpenAPI가 구현과 같다
 - [ ] React API와 URL·Method·함수명·DTO가 일치한다 (`65-fe-be-naming-match`)

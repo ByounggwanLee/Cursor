@@ -90,11 +90,50 @@ useEffect(() => {
 - 상태 값은 union 리터럴로 표현한다.
 
 ```ts
-export interface ApiResponse<T> {
-  success: boolean
+export interface ApiFieldError {
+  field: string
+  rejectedValue: string | null
+  message: string
+}
+
+/** AxError: hscode=상태이름, code=ErrorCode(U/C/A/E/S***). 60-api §3.2·§4.1 */
+export interface ApiErrorBody {
+  hscode: string
   code: string
   message: string
-  data: T | null
+  details?: string
+  timestamp: string
+  path: string
+  fieldErrors?: ApiFieldError[]
+}
+
+/** 공통 응답. `60-api` / AxResponse 본문과 같다. */
+export interface ApiResponse<T> {
+  success: boolean
+  message: string
+  data?: T | null
+  error?: ApiErrorBody | null
+  statusCode: number
+  statusText: string
+  timestamp: string
+  path: string
+}
+
+export interface PageableInfo {
+  page: number
+  size: number
+  sort: string
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  pageable: PageableInfo
+  totalElements: number
+  totalPages: number
+  first: boolean
+  last: boolean
+  hasNext: boolean
+  hasPrevious: boolean
 }
 
 export interface UserResponse {
@@ -127,7 +166,7 @@ type LoadState = 'idle' | 'loading' | 'success' | 'error'
 - 컴포넌트에서 `fetch`, `axios`를 직접 호출하지 않는다. `features/*/services`가 공통 클라이언트를 쓴다.
 - Base URL은 `import.meta.env.VITE_API_BASE_URL`이다. 환경마다 `.env.*`로 나눈다.
 - timeout을 둔다. 중복 요청을 막고, 화면을 떠나면 요청을 취소한다.
-- `success`가 false이면 공통 클라이언트가 `ApiError`로 바꿔 던진다.
+- `success`가 false이면 공통 클라이언트가 `error.code`·`error.message`·`error.fieldErrors`를 담아 `ApiError`로 바꿔 던진다.
 - **Naming Match**: URL, HTTP Method, 함수명, Request/Response 타입·필드는 백엔드와 같게 맞춘다. 상세는 `65-fe-be-naming-match`다.
 - API 파일은 `{resource}Api.ts`, 함수는 Controller/Service와 동일 이름(`getUserList`, `createUser` …)을 쓴다.
 
@@ -150,7 +189,7 @@ export async function getUserDetail(
     { signal },
   )
   if (!data.success || data.data == null) {
-    throw new ApiError(data.code, data.message)
+    throw new ApiError(data.error?.code ?? 'UNKNOWN', data.error?.message ?? data.message, data.error)
   }
   return data.data
 }

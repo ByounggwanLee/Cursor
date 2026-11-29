@@ -169,10 +169,13 @@ try (var reader = Files.newBufferedReader(path)) {
 - 스레드를 직접 대량으로 만들지 않는다. `ExecutorService`는 종료를 보장한다.
 - `CompletableFuture`는 예외 처리 단계를 반드시 둔다.
 
-## 10. JavaDoc과 보안
+## 10. JavaDoc·상수·보안
 
-- JavaDoc은 공개 API와 공통 라이브러리에만 단다. `@param`, `@return`, `@throws`는 실제 시그니처와 같아야 한다.
-- 비밀번호, 토큰 필드를 `toString`에 포함하지 않는다. Lombok `@ToString`이면 제외한다.
+- **계층 공개 타입**(Controller, Service, 공통 라이브러리)과 public 메서드에 JavaDoc을 단다. 역할·제약·`@param`/`@return`/`@throws`는 시그니처와 같아야 한다.
+- 주석은 한글, 기술 용어는 영어 병기. 코드로 보이는 내용을 반복하지 않는다.
+- 매직 넘버·반복 문자열은 `common.constant` 상수 클래스 또는 enum으로 외부화한다 (`00-common`).
+- Optional로 NPE를 줄인다. Builder로 생성 의도를 드러낸다.
+- 비밀번호, 토큰 필드를 `toString`에 포함하지 않는다. Lombok `@ToString(exclude=…)` / `@ToString.Exclude`.
 - 신뢰할 수 없는 입력을 Java 직렬화로 역직렬화하지 않는다.
 
 ## 리뷰 체크리스트
@@ -184,3 +187,4 @@ try (var reader = Files.newBufferedReader(path)) {
 - [ ] 자원이 try-with-resources로 닫힌다
 - [ ] Virtual Thread 사용 시 동시 실행 한도가 따로 있다
 - [ ] setter 대신 의미 있는 메서드로 상태를 바꾼다
+- [ ] 공개 계층에 JavaDoc이 있고 매직 넘버가 상수화돼 있다

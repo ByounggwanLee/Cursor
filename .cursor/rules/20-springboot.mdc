@@ -41,45 +41,54 @@ public User create(@RequestBody User user) {
 
 // ✅ Controller는 위임만 한다
 @PostMapping
-public ResponseEntity<ApiResponse<UserResponse>> createUser(
+public AxResponseEntity<UserResponse> createUser(
         @Valid @RequestBody UserCreateRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.created(userService.createUser(request)));
+    return AxResponseEntity.created(
+            userService.createUser(request), "사용자가 성공적으로 생성되었습니다.");
 }
 ```
 
 ## 3. 패키지
 
-기능 중심 패키지를 기본으로 한다. 기능 단위로 코드를 찾고, 기능 단위로 지울 수 있기 때문이다.
-이미 계층 중심 패키지인 프로젝트는 그 구조를 유지한다. 한 프로젝트에 두 방식을 섞지 않는다.
+기본은 **계층 + 도메인 하위 디렉터리**다. 새 도메인을 추가할 때 모든 계층에 같은 도메인 폴더를 만든다. 이미 기능 중심(`…/user/controller`)인 프로젝트는 그 구조를 유지하고, 한 프로젝트에 두 방식을 섞지 않는다.
 
 ```text
 com.company.project
  ├── common
- │    ├── config        # 공통 설정
- │    ├── exception     # BusinessException, ErrorCode, GlobalExceptionHandler
- │    ├── response      # ApiResponse, PageResponse
- │    ├── constant
- │    └── util          # 두 기능 이상이 실제로 쓸 때만 추가
- └── user
-      ├── controller    # UserController
-      ├── service       # UserService
-      ├── repository    # UserRepository
-      ├── mapper        # MyBatis를 쓸 때만
-      ├── entity        # User
-      └── dto           # UserCreateRequest, UserResponse
+ │    ├── config
+ │    ├── exception     # CustomException, BusinessException, ValidationException, ErrorCode, GlobalExceptionHandler
+ │    ├── response      # AxResponseEntity, AxResponse, AxError, PageResponse (dto.common 금지)
+ │    ├── constant      # 애플리케이션 상수
+ │    └── util
+ ├── controller
+ │    └── sample        # SampleController
+ ├── service
+ │    └── sample        # SampleService, Impl/SampleServiceImpl
+ ├── entity
+ │    └── sample
+ ├── repository
+ │    └── sample
+ ├── dto
+ │    └── sample
+ │         ├── request  # SampleCreateRequest
+ │         └── response # SampleResponse
+ ├── mapper             # MapStruct (dto↔entity). mapper/sample
+ └── client             # Feign. client 전용 Req/Res는 client 쪽 request/response
 ```
 
 | 종류 | 이름 |
 | --- | --- |
 | Controller | `UserController` |
-| Service | `UserService`, 구현 분리 시 `UserServiceImpl` |
+| Service | `UserService` + `UserServiceImpl`(구현 분리 시) |
 | Repository | `UserRepository` |
-| Entity | 단수형 `User` |
-| DTO | `UserCreateRequest`, `UserUpdateRequest`, `UserResponse` |
-| 외부 연계 | `PaymentClient` |
+| Entity | 단수형 `User`, `BaseEntity` 상속 (`50-database`) |
+| DTO | `UserCreateRequest`, `UserResponse` — 패키지 `dto/{domain}/request|response` |
+| MapStruct | `UserMapper` — `mapper/{domain}` |
+| 외부 연계 | `PaymentExternalClient` / `PaymentFeignClient` |
 
-인터페이스와 구현은 구현이 둘 이상이거나 경계 분리가 필요할 때만 나눈다.
+- API DTO 클래스명은 `*Request`/`*Response`다(`65-fe-be-naming-match`). `Req`/`Res` 접미사만 쓰는 이름은 Naming Match와 충돌하므로 쓰지 않는다.
+- Controller는 Entity·Feign Client DTO를 받지 않는다. Service에서 변환한다.
+- 공통 응답 타입은 `common.response`만 쓴다. `dto.common` 패키지를 만들지 않는다.
 
 ## 4. 빈과 주입
 
@@ -99,7 +108,7 @@ public class UserService {
 }
 ```
 
-## 5. 트랜잭션
+## 5. 트랜잭션·Service 패턴
 
 **왜**: 트랜잭션 경계가 곧 데이터 정합성의 경계다. 너무 넓으면 락과 커넥션이 오래 잡히고, 너무 좁으면 부분 저장이 남는다.
 
@@ -113,29 +122,37 @@ public class UserService {
 | 격리 수준, 전파 | 기본값을 쓰고, 바꾸면 이유를 주석으로 남긴다 |
 
 ```java
-@Transactional
-public UserResponse createUser(UserCreateRequest request) {
-    if (userRepository.existsByEmail(request.email())) {
-        throw new BusinessException(ErrorCode.USER_ALREADY_EXISTS);
-    }
-    User user = userRepository.save(User.create(request.name(), request.email()));
-    return UserResponse.from(user);
+@Transactional(readOnly = true)
+public UserResponse getUserById(Long id) {
+    User user = findUserById(id);
+    return userMapper.toResponse(user);
+}
+
+@Transactional(readOnly = true)
+public PageResponse<UserResponse> getUsers(Pageable pageable) {
+    Page<UserResponse> page = userRepository.findAll(pageable).map(userMapper::toResponse);
+    return PageResponse.from(page);
+}
+
+private User findUserById(Long id) {
+    return userRepository.findById(id)
+            .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 }
 ```
 
-## 6. DTO와 검증
+- 목록은 Service가 `PageResponse`를 만들고 Controller는 `AxResponseEntity.okPage`/`ok`로 감싼다. Spring `Page`를 API에 그대로 노출하지 않는다.
 
-**왜**: 형식 검증과 업무 검증을 나누면, 잘못된 입력은 Controller 앞에서 싸게 거르고 업무 판단은 Service에서 테스트할 수 있다.
+## 6. DTO·검증·MapStruct
 
 | 검증 | 위치 | 예 |
 | --- | --- | --- |
-| 형식 | Request DTO의 Bean Validation | 필수, 길이, 이메일 형식 |
-| 업무 | Service | 이메일 중복, 상태 전이 가능 여부 |
+| 형식 | Request DTO의 Bean Validation | `@NotNull`, `@NotBlank`, 길이, 이메일 |
+| 업무 | Service | 이메일 중복, 상태 전이 |
 | 데이터 | DB 제약 | unique, not null |
 
-- Controller 파라미터에 `@Valid`를 붙인다.
-- Request와 Response DTO를 분리한다. 하나의 DTO를 입력과 출력에 같이 쓰지 않는다.
-- Entity 변환은 정적 팩토리(`UserResponse.from`)나 MapStruct 한 방식으로 통일한다.
+- Controller에 `@Valid`를 붙인다.
+- Request와 Response를 분리한다. Entity↔DTO 변환은 **MapStruct**(`mapper/{domain}`)를 기본으로 한다. 정적 팩토리는 MapStruct가 없을 때만.
+- Lombok은 `@Getter`, `@Builder`, `@NoArgsConstructor`를 우선한다.
 
 ```java
 public record UserCreateRequest(
@@ -146,54 +163,71 @@ public record UserCreateRequest(
 
 ## 7. 공통 예외
 
-- 업무 예외는 `BusinessException(ErrorCode)`로 던진다.
-- `ErrorCode`는 HTTP 상태, 업무 코드, 사용자 메시지를 가진다.
-- 변환은 `@RestControllerAdvice`인 `GlobalExceptionHandler` 한 곳에서 한다. 응답 형식은 `60-api`를 따른다.
+```text
+CustomException(ErrorCode)
+ ├── BusinessException   # 업무 규칙
+ └── ValidationException # 입력·형식(Handler 외에서 쓸 때)
+```
+
+- 업무 실패는 `BusinessException(ErrorCode)`로 던진다. `ErrorCode`는 `60-api` §4.1이다.
+- `GlobalExceptionHandler`만 응답을 만든다. Controller에서 try-catch로 오류 JSON을 만들지 않는다.
+- 권장: `return AxResponseEntity.error(errorCode)` / `notFound(errorCode)` 등. 내부적으로 `AxResponse.failure(...)` + `AxError`를 쓴다.
 
 ```java
-@Getter
-@RequiredArgsConstructor
-public enum ErrorCode {
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자 정보를 찾을 수 없습니다."),
-    USER_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 등록된 사용자입니다.");
+@ExceptionHandler(CustomException.class)
+public AxResponseEntity<Void> handleCustomException(CustomException e) {
+    return AxResponseEntity.error(e.getErrorCode());
+}
 
-    private final HttpStatus status;
-    private final String message;
+@ExceptionHandler(MethodArgumentNotValidException.class)
+public AxResponseEntity<Void> handleValidation(MethodArgumentNotValidException e) {
+    return AxResponseEntity.badRequest(ErrorCode.VALIDATION_FAILED); // fieldErrors는 Handler에서 AxError에 채움
 }
 ```
 
-## 8. 설정
+## 8. 설정·환경·DevTools
 
-- 설정 파일은 `application.yml`, profile은 `local`, `dev`, `test`, `prod`다.
-- 관련 설정은 `@ConfigurationProperties` 레코드로 묶어 받는다. `@Value`를 흩뿌리지 않는다.
-- 계정, 비밀번호, secret은 환경 변수나 secret 저장소에서 받는다. 운영 값을 저장소에 두지 않는다.
+| profile | DB(예) | 로그 | 보안 | 캐시 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| `local` | H2 in-memory | DEBUG | 완화 | 끔 | DevTools 가능 |
+| `dev` | 팀 개발 DB | DEBUG | 완화 | 끔 | Testcontainers 권장 |
+| `staging` | 스테이징 DB | INFO | 운영과 동일 | 켬 | |
+| `prod` | 운영 DB | WARN | 강화 | 켬 | 모니터링 전체 |
 
-```yaml
-app:
-  payment:
-    base-url: ${PAYMENT_BASE_URL}
-    connect-timeout: 3s
-    read-timeout: 5s
-```
+- 설정은 `application.yml` + profile. `@ConfigurationProperties` 레코드로 묶는다.
+- secret은 환경 변수·시크릿 저장소만. 운영 값을 저장소에 두지 않는다.
+- **DevTools**는 `local` 전용(`optional` runtime). `prod`/`staging`에 포함·활성화하지 않는다.
+- 캐시는 `@Cacheable` / `@CacheEvict`. 키와 만료를 명시하고, 변경 API에서 관련 캐시를 비운다.
 
 ## 9. 외부 연계
 
-**왜**: 외부 시스템 장애가 우리 스레드와 커넥션을 묶어 두면 내부 전체 장애로 번진다.
+- 외부 API는 대상별 Feign Client(`…ExternalClient` 등)로 나눈다.
+- connect/read timeout 필수. 결제·생성은 기본 재시도 금지.
+- Feign DTO는 `client/**` 쪽 request/response에 두고, Controller에 노출하지 않는다.
+- `ErrorDecoder`로 업무/시스템 예외로 변환한다.
 
-- 외부 API는 대상별 Feign Client로 나눈다.
-- connect timeout, read timeout을 반드시 둔다. 무제한 대기를 금지한다.
-- 재시도는 멱등한 요청에만 한다. 결제·생성 요청을 기본 재시도하지 않는다.
-- `ErrorDecoder`로 외부 오류를 업무 예외와 시스템 예외로 나눈다.
-- 장애 전파가 우려되면 circuit breaker와 fallback을 업무 담당자와 정한 뒤 넣는다.
-- 요청·응답 로그에서 인증 헤더와 개인정보를 제외한다.
+## 10. 금지·권장
+
+| 금지 | 권장 |
+| --- | --- |
+| `System.out.println` | SLF4J (`70-logging`) |
+| Raw type, Magic Number | 제네릭, `common.constant` 상수 |
+| try-catch로 예외 숨기기 | `BusinessException` + Handler |
+| Controller에서 Entity·Feign DTO | Service·MapStruct 변환 |
+| `dto.common` 패키지 | `common.response` |
+| 운영에 DevTools | `local`만 |
+| 필드 `@Autowired` | 생성자 주입 |
+
+코드 생성 우선순위: 보안 → 예외·로깅 → 테스트 가능 구조 → 성능 → Constants.
+
+위 금지 중 `System.out`, `dto.common`, 필드 `@Autowired`, prod/staging DevTools, Controller←Entity/Feign은 `code_policy_guard`가 편집 후 **경고**한다. 경고면 같은 턴에 고친다 (`00-common` §4.5).
 
 ## 리뷰 체크리스트
 
-- [ ] Controller에 업무 규칙, DB 접근, Entity 반환이 없다
+- [ ] Controller에 업무 규칙, DB 접근, Entity·Feign DTO가 없다
 - [ ] 생성자 주입만 쓴다
-- [ ] 조회는 `readOnly`, 변경은 업무 단위 트랜잭션이다
-- [ ] 외부 호출이 DB 트랜잭션 안에 없다
-- [ ] Request DTO에 Bean Validation과 `@Valid`가 있다
-- [ ] 업무 예외가 `BusinessException(ErrorCode)`로 나간다
-- [ ] 설정값과 secret이 코드에 없다
-- [ ] 외부 호출에 timeout이 있다
+- [ ] 조회는 `readOnly`, 목록은 `PageResponse`
+- [ ] MapStruct(또는 통일된 변환)와 `@Valid`가 있다
+- [ ] 예외가 `CustomException`/`ErrorCode` → Handler → `AxResponseEntity`다
+- [ ] DevTools·secret이 운영 설정에 없다
+- [ ] 외부 호출에 timeout이 있고 트랜잭션 밖이다

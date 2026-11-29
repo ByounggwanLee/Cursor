@@ -13,6 +13,7 @@ alwaysApply: false
 
 ## 1. 로거
 
+- 실행 모듈(Service 업무 결과, Handler 예외, 배치·외부 호출 경계)에는 로깅을 **반드시** 둔다.
 - SLF4J `Logger`만 쓴다. Lombok `@Slf4j`를 쓸 수 있다.
 - `System.out`, `System.err`, `printStackTrace`를 금지한다. 운영 수집 대상에 남지 않는다.
 - 문자열을 `+`로 잇지 않는다. 레벨이 꺼져 있어도 문자열 조립 비용이 든다.

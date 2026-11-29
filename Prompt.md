@@ -46,7 +46,23 @@
 
 ---
 
-## 현재 남아 있는 주요 산출물 (2026-11-28 기준)
+## 2026-11-29 (일요일)
+
+| 요청시간 | 요청내용 | 결과물 | 비고 |
+| --- | --- | --- | --- |
+| 17:23 | 기본응답 구조를 success/message/data/error/timestamp/path 표준으로 Rule에 등록 | `.cursor/rules/60-api.mdc`, `30-react`, `65-fe-be-naming-match`, `Dictionary.md` | 구 `code`·`errors` 제거, `error.hscode`·`fieldErrors` |
+| 17:26 | AxResponseEntity·에러예시·페이징·HTTP가이드를 응답 표준에 추가 반영 | `60-api`, `30-react`, `65-fe-be-naming-match`, `80-testing-quality`, `api-development` Skill, `Dictionary.md` | hscode=상태이름, code=U001형, okPage 스키마 |
+| 17:31 | AxResponseEntity ErrorCode 팩토리·ErrorCode enum·AxError·AxResponse.failure 반영 | `60-api`, `20-springboot`, `30-react`, `65`, `80-testing-quality`, `api-development`, `Dictionary.md` | U/C/A/E/S 구간, C002·E001, 메시지만 오버로드는 하위호환 |
+| 17:33 | 데이터베이스 설계 규칙(명명·공통컬럼·JPA 엔티티)을 Rule에 추가 | `50-database.mdc`, `20-springboot`, `sql-review` Skill, `Dictionary.md` | BaseEntity 감사 4종, idx_테이블_컬럼 |
+| 17:38 | instruction.md 내용을 Rule에 반영 | `00-common`, `10-java21`, `20-springboot`, `30-react`, `40-security`, `60-api`, `70-logging`, `80-testing`, `90-git`, `api-development`, `Dictionary.md` | 계층+도메인 패키지, statusCode/Text, i18n, 예외계층, 커버리지80%. Req접미사·구 V001는 미채택 |
+| 17:43 | instruction.md 분석 후 Rule과 Hook에 반영 | `hooks.json`, `code_policy_guard.py`, `session_policy.py`, `shell_guard`, `secret_guard`, `00-common` §4.5, `20-springboot`, `01-02` 가이드, `Dictionary.md` | 금지패턴 Hook 경고, session 우선순위 주입 |
+| 17:48 | Rule·Hook 일관성·정합성 점검 및 수정 | `code_policy_guard`, `session_policy`, `shell_guard`, `00-common`, `60-api`, `65`, `20-springboot`, `80-testing`, `90-git`, `01-02`, `Dictionary` | statusCode 예시 통일, DevTools 오탐 제거, deny/경고 구분 |
+| 17:55 | git push | 없음 | 앞선 커밋 0. 로컬 미커밋 변경만 있음 → 커밋 후 푸시 필요 |
+| 17:55 | commit하고 push 해줘 | 커밋 후 `origin` 푸시 (Rule·Hook·instruction 등) | 보호 브랜치 이름 없이 `git push` |
+
+---
+
+## 현재 남아 있는 주요 산출물 (2026-11-29 기준)
 
 ```text
 Prompt.md

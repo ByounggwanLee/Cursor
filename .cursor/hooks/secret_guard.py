@@ -14,6 +14,7 @@ SECRET_NAME_PATTERNS = [
     r"^\.env(\..+)?$",
     r"^id_(rsa|dsa|ecdsa|ed25519)$",
     r"^application-prod\.(yml|yaml|properties)$",
+    r"^application-staging\.(yml|yaml|properties)$",
     r"^(credentials|secrets?)\.(json|ya?ml|properties|txt)$",
     r"^\.(npmrc|pypirc|netrc)$",
 ]

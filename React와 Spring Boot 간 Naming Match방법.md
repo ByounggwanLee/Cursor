@@ -1,5 +1,5 @@
 > Cursor Rule 반영: `.cursor/rules/65-fe-be-naming-match.mdc` (연관: `30-react`, `60-api`, `00-common`).
-> 응답 래퍼·페이징·오류 코드는 `60-api`(`ApiResponse`, `PageResponse`)를 우선한다.
+> 응답 래퍼·페이징·오류 코드는 `60-api`(`ApiResponse`의 `success`·`message`·`data`·`error`·`timestamp`·`path`, `PageResponse`)를 우선한다.
 
 React와 Spring Boot 간의 호출 프로그램 Naming Match는 **Frontend(React)의 API 호출명과 Backend(Spring Boot)의 Controller URL, Method, DTO 명명 규칙을 표준화하여 일관성 있게 매핑하는 방법**으로 관리하는 것이 좋습니다.
 

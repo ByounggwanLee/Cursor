@@ -41,7 +41,7 @@ API 개발 진행:
 
 다음을 찾아 읽고, 새로 만들지 않고 재사용한다.
 
-- 공통 응답 `ApiResponse`, `PageResponse`
+- 공통 응답 `AxResponseEntity`, `ApiResponse`, `PageResponse`
 - `BusinessException`, `ErrorCode`, `GlobalExceptionHandler`
 - 같은 도메인의 기존 Controller, Service, Repository
 - Security 설정의 경로별 권한
@@ -54,27 +54,28 @@ API 개발 진행:
 POST /api/v1/users
 인증: 필요 없음
 요청: { name: string(1~50, 필수), email: string(이메일, 필수) }
-성공: 201, data = { userId, userName, email }
-오류:
-  400 VALIDATION_FAILED   형식 오류
-  409 USER_ALREADY_EXISTS 이메일 중복
+성공: 201, AxResponseEntity.created → success/message/data/timestamp/path
+오류 (hscode / ErrorCode.code):
+  400 BAD_REQUEST / C002     VALIDATION_FAILED (fieldErrors)
+  409 CONFLICT / U002        USER_ALREADY_EXISTS
 하위 호환: 신규 API
 ```
+
 
 기존 필드 삭제, 이름 변경, 타입 변경, 필수 필드 추가는 승인 없이 하지 않는다.
 
 ### 3. DTO와 검증
 
-- Request와 Response를 분리한다. 이름은 `UserCreateRequest`, `UserUpdateRequest`, `UserResponse`다.
+- Request와 Response를 분리한다. 이름은 `UserCreateRequest`, `UserUpdateRequest`, `UserResponse`다. 패키지는 `dto/{domain}/request|response`.
 - 형식 검증은 Bean Validation으로 Request에 둔다.
-- Response는 화면에 필요한 필드만 둔다. 비밀번호, 내부 상태 값을 넣지 않는다.
+- Entity↔DTO는 MapStruct(`mapper/{domain}`). Response에 비밀번호·내부 상태를 넣지 않는다.
 
 ### 4. Service
 
 - 업무 규칙(중복, 상태 전이, 권한 소유 확인)은 Service에 둔다.
-- 조회는 `readOnly`, 변경은 업무 단위 `@Transactional`이다.
+- 조회는 `readOnly`, 변경은 업무 단위 `@Transactional`이다. 목록은 `PageResponse`를 반환한다.
 - 외부 API 호출은 DB 트랜잭션 밖에서 한다.
-- 실패는 `BusinessException(ErrorCode)`로 던진다.
+- 실패는 `BusinessException(ErrorCode)`(`CustomException` 계열)로 던진다.
 
 ### 5. Repository 또는 Mapper
 
@@ -85,12 +86,14 @@ POST /api/v1/users
 ### 6. Controller
 
 - `@Valid`를 붙이고 Service에 위임만 한다.
-- 생성은 201, 나머지는 200이다. 응답은 `ApiResponse`로 감싼다.
+- 반환은 `AxResponseEntity`다. `ok` / `okPage` / `created` / `updated` / `deleted`만 쓴다.
+- 생성은 201, 조회·수정·삭제는 200이다(삭제 본문 있음). 204는 승인 후.
 
 ### 7. 오류 코드
 
 - 새 오류는 `ErrorCode`에 추가한다. 같은 의미의 기존 코드가 있으면 재사용한다.
-- 이름은 `도메인_상황`, HTTP 상태는 `60-api` 표를 따른다.
+- JSON `code`는 구간 코드(`U001`, `C002`, `E001`…), `hscode`는 `status.name()`. `60-api` §4.1·§4.2를 따른다.
+- 실패 응답은 `AxResponseEntity.error(errorCode)` 계열 또는 Handler → `AxError`. 메시지만 오버로드는 신규에 쓰지 않는다.
 
 ### 8. OpenAPI
 
@@ -101,7 +104,7 @@ POST /api/v1/users
 | 대상 | 최소 테스트 |
 | --- | --- |
 | Service | 정상 1, 업무 예외마다 1, 경계값 |
-| Controller | 성공 상태와 응답 필드, 검증 실패 400과 `errors` |
+| Controller | 성공 상태와 `ApiResponse` 필드, 검증 실패 400과 `error.fieldErrors` |
 | 직접 작성한 쿼리 | 저장소 테스트 |
 
 ### 10. 빌드와 보고

@@ -1,6 +1,12 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      {
+        "command": "python .cursor/hooks/session_policy.py",
+        "timeout": 10
+      }
+    ],
     "beforeShellExecution": [
       {
         "command": "python .cursor/hooks/shell_guard.py",
@@ -24,6 +30,17 @@
       {
         "command": "python .cursor/hooks/audit_log.py",
         "timeout": 10
+      },
+      {
+        "command": "python .cursor/hooks/code_policy_guard.py",
+        "timeout": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "python .cursor/hooks/code_policy_guard.py",
+        "timeout": 15,
+        "matcher": "Write|StrReplace|EditNotebook"
       }
     ]
   }

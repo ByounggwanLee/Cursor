@@ -31,7 +31,9 @@ private static final int MAX_RETRY_COUNT = 3;
 public record PaymentProperties(URI baseUrl) {}
 ```
 
-주석은 "무엇을 하는지"가 아니라 업무 규칙과 제약을 적는다. 코드로 읽히는 내용을 반복하지 않는다.
+주석은 "무엇을 하는지"가 아니라 업무 규칙과 제약을 적는다. 코드로 읽히는 내용을 반복하지 않는다. 공개 계층 JavaDoc·API OpenAPI·실행 모듈 로깅은 필수다.
+
+AI/코드 생성 우선순위: **보안 → 예외·로깅 → 테스트 가능 구조 → 성능 → 상수화**. `PageResponse`·`AxResponseEntity`(statusCode/statusText 포함)를 목록·응답에 쓴다.
 
 ## 2. 이름
 
@@ -144,6 +146,24 @@ Git 명령을 실행하면 명령마다 아래 두 줄을 한글로 보여 준�
 
 요구가 불명확하면 추측해서 정하지 않고 질문한다. 테스트를 실행하지 못했다면 "통과"라고 쓰지 않고 실행하지 못한 이유를 쓴다.
 
+### 4.5 Hook과 instruction 금지 사항
+
+`instruction.md`의 금지·우선순위는 Rule과 함께 Hook이 보조 통제한다. Hook 차단·경고를 우회하지 않는다.
+
+| Hook | 이벤트 | 강도 | 역할 |
+| --- | --- | --- | --- |
+| `session_policy` | `sessionStart` | 주입 | 보안→예외→로깅→AxResponseEntity/PageResponse·Naming Match 우선순위 |
+| `shell_guard` | `beforeShellExecution` | deny/ask | `main`/`master`/`develop` 인자 push·강제 push deny. 커밋·일반 push·docker/gradle publish는 ask |
+| `secret_guard` | `beforeReadFile` | deny | `.env`, `application-prod`/`staging`, 키·인증서 읽기 차단 |
+| `code_policy_guard` | `afterFileEdit`, `postToolUse` | 경고 | `System.out`, `dto.common`, 필드 `@Autowired`, prod/staging DevTools, Controller←Entity/Feign |
+| `audit_log` | 셸·파일 편집 후 | 기록 | `.cursor/hooks/logs/audit.jsonl` |
+
+정합 규칙:
+
+- 에이전트 push는 `git push` 또는 `git push -u origin HEAD`만 쓴다. 명령에 `main`/`develop` 이름을 넣지 않는다 (`90-git-delivery`, `shell_guard`).
+- `code_policy_guard` 경고가 오면 **같은 턴에서 수정**한다. deny가 아니라도 Rule 위반이다.
+- Hook은 오탐·우회 가능하므로 CI·리뷰가 최종이다.
+
 ## 5. 승인 없이 금지
 
 아래는 되돌리기 어렵거나 다른 팀에 영향을 준다. 구현 전에 반드시 승인을 받는다.
@@ -172,3 +192,4 @@ Git 명령을 실행하면 명령마다 아래 두 줄을 한글로 보여 준�
 | 로그 | `70-logging-observability` |
 | 테스트 | `80-testing-quality` |
 | Git, 배포 | `90-git-delivery` |
+| Hook | `.cursor/hooks.json` + `session_policy` / `shell_guard` / `secret_guard` / `code_policy_guard` / `audit_log` |

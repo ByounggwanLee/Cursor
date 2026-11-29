@@ -40,9 +40,11 @@ alwaysApply: false
 
 ## 3. 이름과 구조
 
-- 테스트 클래스는 대상 이름 + `Test`다. 위치는 대상과 같은 패키지다.
-- 메서드 이름은 기대 결과를 한글 문장으로 쓴다. `@DisplayName`을 써도 된다.
-- 본문은 given, when, then 세 단락으로 나눈다.
+- 테스트 클래스는 대상 이름 + `Test`다. 패키지는 대상과 같게 맞춘다.  
+  예: `src/test/java/com/{owner}/{project}/{계층}/{도메인}/`.
+- 클래스·메서드에 `@DisplayName`으로 한글 설명을 단다.
+- 본문은 given / when / then. Mock 동작은 given, `verify`는 then.
+- 헬퍼·픽스처 메서드는 `private`로 클래스 하단에 둔다.
 - 테스트 하나는 한 가지 동작만 검증한다.
 
 ```java
@@ -89,8 +91,11 @@ class UserControllerTest {
                                 {"name":"홍길동","email":"abc"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("email"));
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.statusCode").value(400))
+                .andExpect(jsonPath("$.error.hscode").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.error.code").value("C002"))
+                .andExpect(jsonPath("$.error.fieldErrors[0].field").value("email"));
     }
 }
 ```
@@ -116,7 +121,7 @@ class UserControllerTest {
 
 ```tsx
 it('사용자가 없으면 안내 문구를 보여 준다', async () => {
-  vi.mocked(getUser).mockRejectedValue(new ApiError('USER_NOT_FOUND', '사용자 정보를 찾을 수 없습니다.'))
+  vi.mocked(getUser).mockRejectedValue(new ApiError('U001', '사용자를 찾을 수 없습니다'))
   render(<UserDetail userId={1} />)
   expect(await screen.findByText('사용자 정보를 찾을 수 없습니다.')).toBeInTheDocument()
 })
@@ -129,13 +134,25 @@ it('사용자가 없으면 안내 문구를 보여 준다', async () => {
 - `Thread.sleep`으로 비동기를 기다리지 않는다. 대기 유틸이나 가짜 시계를 쓴다.
 - 테스트 때문에 운영 코드의 접근 제한자를 넓히지 않는다.
 
-## 9. 정적 분석
+## 9. 커버리지
+
+| 목표 | 기준 |
+| --- | --- |
+| 라인 | 전체 **80% 이상** |
+| 브랜치 | 조건 분기를 빠짐없이 겨냥 (목표 80% 권장) |
+
+- 측정: JaCoCo(`jacocoTestReport`), IDE Coverage, SonarQube.
+- 범위: Service·Repository·Controller의 업무·검증·예외·API 성공/실패.
+- 커버리지 하락은 PR에서 원인 분석 후 테스트를 보완한다. 숫자만 맞추려 getter 테스트로 채우지 않는다.
+- 예외·경계·빈 값·MockMvc 슬라이스를 우선 보강한다.
+
+## 10. 정적 분석
 
 - Checkstyle, SonarQube, ESLint, TypeScript 검사를 통과해야 한다.
 - 경고를 주석이나 설정으로 끄지 않는다. 불가피하면 해당 줄에만 끄고 사유를 남긴다.
 - 사용하지 않는 import, 변수, 메서드, 의존성을 남기지 않는다.
 
-## 10. 완료 기준
+## 11. 완료 기준
 
 변경을 마쳤다고 말하려면 아래를 실행하고 결과를 보고한다.
 
@@ -156,4 +173,5 @@ it('사용자가 없으면 안내 문구를 보여 준다', async () => {
 - [ ] 테스트끼리 데이터와 순서를 공유하지 않는다
 - [ ] 단언 삭제, `@Disabled`, `sleep`이 없다
 - [ ] 정적 분석 경고를 끄지 않았다
+- [ ] 라인 커버리지 목표(80%)를 떨어뜨리지 않았거나 보완 계획이 있다
 - [ ] 실행한 테스트 명령과 결과가 보고에 있다

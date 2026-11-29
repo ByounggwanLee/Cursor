@@ -20,7 +20,8 @@ alwaysApply: false
 | `feature/{이슈번호}-{요약}` | 기능 개발 | `develop` | `develop` |
 | `hotfix/{이슈번호}-{요약}` | 운영 긴급 수정 | `main` | `main`, `develop` |
 
-- `main`, `develop`에 직접 커밋하거나 푸시하지 않는다. 항상 PR로 병합한다.
+- `main`, `develop`에 직접 커밋·푸시하지 않는다. PR 코드 리뷰 후 병합하고, CI(GitHub Actions 등) 빌드·테스트를 통과해야 한다.
+- 배포는 태그 기반 전략을 권장한다.
 - 예외는 §8이다. 로드·종료 동기화는 이미 만든 커밋을 현재 추적 브랜치에 fast-forward로 맞출 때만 `git pull` / `git push`를 실행한다. 이 예외로 새 커밋을 만들거나 강제 푸시하지 않는다.
 - 브랜치 이름은 소문자와 `-`만 쓴다. 예: `feature/123-user-signup`.
 - 브랜치는 짧게 유지한다. 오래 살면 충돌과 리뷰 부담이 커진다.
@@ -155,10 +156,14 @@ DB 변경: 있음/없음 (있으면 적용·롤백 SQL)
 
 ```text
 ❌ git push --force origin main
+❌ git push origin main          # shell_guard가 보호 브랜치 이름 포함 push를 deny
 ❌ 커밋되지 않은 파일을 종료 동기화로 커밋한 뒤 push
 ✅ git pull --ff-only
-✅ git push
+✅ git push                      # 현재 추적 브랜치
+✅ git push -u origin HEAD       # 추적 설정이 없을 때 (명령에 main/develop 문자열 없음)
 ```
+
+에이전트 셸의 push/commit은 `shell_guard`가 ask·deny한다. 사람과 Hook 규칙을 맞춘다 (`00-common` §4.5).
 
 ## 9. Git 명령 표시
 

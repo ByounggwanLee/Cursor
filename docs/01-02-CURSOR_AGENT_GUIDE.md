@@ -132,35 +132,42 @@ Skill은 반복되는 작업의 절차다. 요청 내용이 Skill 설명과 맞�
 
 Hook은 에이전트가 실행하는 명령과 읽는 파일을 검사한다. **개발자가 터미널에서 직접 실행하는 명령에는 적용되지 않는다.**
 
-### 8.1 명령 검사 `shell_guard.py`
+### 8.1 세션 시작 `session_policy.py`
+
+채팅 세션이 시작되면 보안·예외·로깅·`AxResponseEntity`/`PageResponse` 등 instruction 우선순위가 컨텍스트에 주입된다.
+
+### 8.2 명령 검사 `shell_guard.py`
 
 | 결과 | 예 | 의미 |
 | --- | --- | --- |
 | 차단 | 강제 푸시, `main`·`develop` 푸시, `DROP TABLE`, 조건 없는 `DELETE`, kubectl·helm·terraform 변경, `curl ... \| bash`, `.env` 출력, 디스크·드라이브 전체 삭제 | 에이전트는 실행할 수 없다. 필요하면 승인 후 사람이 직접 실행한다 |
-| 확인 | `git commit`, 일반 `git push`, `git reset --hard`, 패키지 추가 설치, 환경 변수 전체 출력 | Cursor가 승인 창을 띄운다. 내용을 보고 허용·거부한다 |
-| 허용 | 빌드, 테스트, 조회 명령 | 그대로 실행된다 |
+| 확인 | `git commit`, 일반 `git push`(브랜치 이름 없음), `git reset --hard`, 패키지 추가, 환경 변수 전체 출력, `gradle publish`, `docker compose up/down` | Cursor가 승인 창을 띄운다 |
+| 허용 | 빌드, 테스트, 조회, `git push -u origin HEAD`(보호 브랜치 이름 미포함) | 그대로 실행된다. push는 ask에 걸릴 수 있다 |
 
-### 8.2 파일 읽기 검사 `secret_guard.py`
+### 8.3 파일 읽기 검사 `secret_guard.py`
 
-`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.jks`, `application-prod.yml`, SSH 키는 에이전트가 읽을 수 없다.
-`.env.example`처럼 값이 없는 예시 파일은 읽을 수 있다. 에이전트가 설정 키가 필요하면 값이 아니라 키 이름을 묻는다.
+`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.jks`, `application-prod`/`application-staging`, SSH 키는 에이전트가 읽을 수 없다.
+`.env.example`처럼 값이 없는 예시 파일은 읽을 수 있다.
 
-### 8.3 감사 로그 `audit_log.py`
+### 8.4 코드 정책 `code_policy_guard.py`
 
-에이전트가 실행한 명령과 수정한 파일이 `.cursor/hooks/logs/audit.jsonl`에 남는다.
+파일 편집 후 instruction/Rule 금지 패턴을 검사한다. **차단(deny)이 아니라 경고**다. 위반 시 에이전트에 수정 안내를 넣고 audit에 남긴다. 같은 턴에서 고쳐야 한다.
 
-- 명령 출력과 파일 내용은 남기지 않는다.
-- 명령에 섞인 비밀번호와 토큰은 `****`로 가린다.
-- 로그 폴더는 Git에 올라가지 않는다.
+| 검사 | 예 |
+| --- | --- |
+| 로깅 | `System.out` / `System.err`, `printStackTrace` |
+| 패키지 | `dto.common` import |
+| 주입 | 필드 `@Autowired` |
+| 운영 | `application-prod`/`staging`의 DevTools (`build.gradle` optional 선언은 허용) |
+| API 계층 | Controller의 `entity`·`client` import, Entity 반환 |
 
-```json
-{"time": "...", "event": "afterShellExecution", "command": "./gradlew test", "user": "..."}
-{"time": "...", "event": "afterFileEdit", "file_path": "src/.../UserService.java", "edit_count": 1}
-```
+### 8.5 감사 로그 `audit_log.py`
 
-### 8.4 오탐이 났을 때
+에이전트가 실행한 명령과 수정한 파일이 `.cursor/hooks/logs/audit.jsonl`에 남는다. 비밀번호·토큰은 `****`로 가린다. 로그 폴더는 Git에 올라가지 않는다.
 
-정상 명령이 차단되면 우회 명령을 쓰지 말고 `shell_guard.py`의 패턴 수정을 PR로 올린다. 차단 규칙은 오탐과 우회 가능성을 함께 검토한다.
+### 8.6 오탐이 났을 때
+
+정상 명령·코드가 막히면 우회하지 말고 해당 Hook 스크립트 패턴을 PR로 수정한다. Hook은 보조 통제이고 CI·리뷰가 최종이다.
 
 ## 9. 에이전트 결과를 검토하는 법
 
